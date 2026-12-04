@@ -10,10 +10,10 @@ const dashboard = [
 
 // Pages of the demo EPUB, shown on a Kindle-sized screen. Paths are inside the unzipped book.
 const book = [
-  { file: 'book-library-cover.png', page: 'EPUB/cover.jpg', caption: 'Library cover' },
-  { file: 'book-cover.png', page: 'EPUB/cover.xhtml', caption: 'Edition cover' },
-  { file: 'book-section.png', page: 'EPUB/cover_tecnologia.xhtml', caption: 'Section cover' },
-  { file: 'book-index.png', page: 'EPUB/index_tecnologia.xhtml', caption: 'Section index' },
+  { file: 'book-cover.png', page: 'EPUB/cover.jpg', caption: 'Edition cover' },
+  { file: 'book-contents.png', page: 'EPUB/cover.xhtml', caption: 'Contents' },
+  { file: 'book-topics.png', page: 'EPUB/topics.xhtml', caption: 'Edition topics' },
+  { file: 'book-section.png', page: 'EPUB/cover_tecnologia.xhtml', caption: 'Section opener' },
   { file: 'book-article.png', page: 'EPUB/article_tecnologia_01.xhtml', caption: 'Article' },
 ];
 

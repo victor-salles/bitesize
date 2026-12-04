@@ -20,5 +20,4 @@ Do not open public issues for undisclosed vulnerabilities.
 
 - `data/bitesize.db` stores SMTP passwords — never commit this file.
 - Dashboard write APIs require `DASHBOARD_TOKEN` when set.
-- Wordflow `/api/chat` is localhost-only unless `ALLOW_PUBLIC_CHAT=1`.
 - RSS feed URLs are fetched as the local user — only add feeds you trust.

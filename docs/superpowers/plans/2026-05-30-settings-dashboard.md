@@ -168,14 +168,14 @@ def test_migrate_from_sources_json_and_env(tmp_path, monkeypatch):
     sources = tmp_path / "sources.json"
     env = tmp_path / ".env"
     sources.write_text('{"categories":{"Tech":{"HN":"https://hnrss.org/frontpage"}},"integrations":{"gmail":true,"google_calendar":false}}')
-    env.write_text("KINDLE_EMAIL=a@kindle.com\nSMTP_USER=u@gmail.com\nAI_BACKEND=ollama\n")
+    env.write_text("KINDLE_EMAIL=reader@example.com\nSMTP_USER=sender@example.org\nAI_BACKEND=ollama\n")
     monkeypatch.setattr(store, "DB_PATH", db)
     monkeypatch.setattr(store, "SOURCES_FILE", sources)
     monkeypatch.setattr(store, "ENV_FILE", env)
     store.init_db()
     store.migrate_from_files_if_empty()
     s = store.load_settings()
-    assert s.kindle_email == "a@kindle.com"
+    assert s.kindle_email == "reader@example.com"
     assert s.ai_backend == "ollama"
     assert s.integration_gmail is True
     tree = store.load_sources_tree()

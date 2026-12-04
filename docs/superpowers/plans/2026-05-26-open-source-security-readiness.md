@@ -183,7 +183,7 @@
 ```bash
 .venv/bin/pytest tests/ -v
 pip install pip-audit && pip-audit -r requirements.txt
-rg -i 'victor|vsalles@|/Users/victorrodrigues' --glob '!data/**' --glob '!.venv/**'
+gitleaks dir . --redact
 ```
 
 **Next plan (separate):** Hourly article pool + 2×/day digest builder (`docs/superpowers/plans/` — not yet written).

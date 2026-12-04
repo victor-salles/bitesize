@@ -19,7 +19,7 @@ FADE_MS = 60
 
 CAROUSELS = {
     "carousel-book.webp": (
-        ["book-library-cover.png", "book-cover.png", "book-section.png", "book-index.png", "book-article.png"],
+        ["book-cover.png", "book-contents.png", "book-topics.png", "book-section.png", "book-article.png"],
         720,  # output width in px
     ),
     "carousel-dashboard.webp": (

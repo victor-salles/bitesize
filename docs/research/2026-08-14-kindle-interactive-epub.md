@@ -374,7 +374,7 @@ KOReader is a **better EPUB 3 reader** than stock Kindle for CSS and unconverted
 
 ## 8. Practical architecture for this project (BiteSIze)
 
-Existing pieces: `epub.py` (ebooklib, Kindle-oriented CSS, magazine spine), `kindle.py` (SMTP to `@kindle.com` from an approved sender), iCloud Books copy (`books.py` / `icloud_books_dir`). Output lives under `./output/*.epub` (gitignored). Inspected 14 August 2026: `Resumo de Notícias - 14 agosto 2026 0731.epub` has **153 XHTML documents**, one `style.css`, cover + section covers + paged indexes + articles. That is the file an editor must round-trip.
+The generator builds an EPUB with ebooklib, then local delivery can send it to Kindle or copy it to iCloud Books. An editor needs to round-trip the XHTML files, shared CSS, cover art, navigation, and spine in an EPUB from `output/`. Use a [fictional edition](../../scripts/doc-screenshots/README.md) for shared samples.
 
 The local dashboard (`dashboard.py`) binds **127.0.0.1:8765** on purpose. A Kindle on Wi-Fi cannot open it unless the bind address is changed to the LAN. A Cursor `.canvas.tsx` can map a book in the IDE; it cannot `fetch()` or write the EPUB zip. Real edits are Python + ebooklib on disk.
 

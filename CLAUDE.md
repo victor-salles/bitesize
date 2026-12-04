@@ -56,13 +56,13 @@ AI calls go through `ai.py` (`antigravity` / `gemini` / `ollama`). Prompts live 
 - **`server/`** is the multi-user Django server (in progress). See [server/README.md](server/README.md).
 - **`wordflow/`** is a separate experimental Next.js app. Do not treat it as part of the digest unless the task names it.
 - **Published default is `main`.** Remote: `https://github.com/victor-salles/bitesize`. Do not commit `.env`, `data/`, or `output/`.
-- **Commits, branches and releases** follow `~/.claude/rules/git-conventions.md`: Conventional Commits, `main` as the only long-lived branch, SemVer tags with GitHub Releases (no CHANGELOG file). Use `/personal-commits`, `/personal-pr` and `/personal-release`. Before `v1.0.0` (the "Ready" bar in CONTEXT.md), breaking changes bump MINOR.
+- **Commits, branches and releases.** Follow [CONTRIBUTING.md](CONTRIBUTING.md). Before `v1.0.0` (the “Ready” bar in CONTEXT.md), breaking changes bump MINOR.
 
 ## Agent skills
 
 ### Issue tracker
 
-GitHub Issues, with planned work on the [BiteSIze Server board](https://github.com/users/victor-salles/projects/3). See `docs/agents/issue-tracker.md`. Victor’s comments and description edits on an issue are his response.
+For issue creation, triage, or reading a maintainer’s decisions, see [the GitHub issue tracker guide](docs/agents/issue-tracker.md).
 
 Decisions are recorded as ADRs in `docs/adr/`.
 

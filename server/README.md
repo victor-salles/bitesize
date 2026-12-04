@@ -52,11 +52,11 @@ python server/manage.py add_starter_sources <username> [--category Tech ...]
 | `DJANGO_EDITIONS_DIR` | `server/media/editions` (`/app/data/editions` in the image) | Built EPUBs, under `<user id>/<date>/` |
 | `DJANGO_BACKUP_DIR` | `backups/` next to the SQLite file (`/app/data/backups` in the image) | Daily database copies, see [Backups](#backups) |
 | `DJANGO_BACKUP_KEEP` | `14` | How many backups to keep; older ones are deleted after each run |
-| `GEMINI_API_KEY` | empty | Server's Gemini API key. Empty means no AI: editions build without summaries. Set it with `dokku config:set`, never in git |
+| `GEMINI_API_KEY` | empty | Server's Gemini API key. Empty means no AI: editions build without summaries. Supply it through the deployment environment |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Any current Gemini model code |
 | `GEMINI_DAILY_REQUEST_CAP` | `200` | Gemini requests per day (server time zone), covers included. Past it, editions build without summaries |
-| `RESEND_API_KEY` | empty | Resend API key for emailing editions to Kindles. Empty means every delivery fails with that reason. Set it with `dokku config:set`, never in git |
-| `DELIVERY_FROM_EMAIL` | `BiteSIze <bitesize@victorsalles.com>` | Sender of edition emails. Its domain must be verified in Resend, and readers add the bare address to Amazon's Approved Personal Document E-mail List |
+| `RESEND_API_KEY` | empty | Resend API key for emailing editions to Kindles. Empty means every delivery fails with that reason. Supply it through the deployment environment |
+| `DELIVERY_FROM_EMAIL` | Deployment-specific | Set a sender on your verified domain, for example `BiteSIze <digest@example.com>`. Readers add the address to Amazon’s Approved Personal Document E-mail List. |
 
 ## Accounts
 
@@ -66,7 +66,7 @@ Sign-up is invite-only. Staff create single-use links at `/invites/` (or in the 
 
 There is no self-service PIN reset. Staff reset a PIN in the admin (Users → the user → "Reset password"): for non-staff users it takes a 4–6 digit PIN; staff accounts keep Django's password validators. The PIN is stored as Django's password hash; trivial PINs (`1234`, `0000`, `9876`) are refused. Names are unique and matched case-insensitively.
 
-Failed logins are counted per account and per client IP in Django's cache. The cache is `DatabaseCache` in the SQLite file, not the default in-process `LocMemCache`: gunicorn runs two workers, and per-process counters would let an attacker get double the attempts and lose them on every restart. A database cache needs no extra service on the droplet. Migration `accounts/0001` creates the table, so `migrate` stays the only deploy step. The client IP is the rightmost `X-Forwarded-For` entry, the one Dokku's nginx writes.
+Failed logins are counted per account and per client IP in Django's cache. The cache is `DatabaseCache` in the SQLite file, not the default in-process `LocMemCache`: gunicorn runs two workers, and per-process counters would let an attacker get double the attempts and lose them on every restart. A database cache shares the counters across workers without a separate cache service. Migration `accounts/0001` creates the table, so `migrate` stays the only deploy step. The client IP is the rightmost `X-Forwarded-For` entry, the one Dokku's nginx writes.
 
 ## Interface
 
@@ -96,9 +96,9 @@ Scheduled tasks are not processes: see [Daily schedule](#daily-schedule).
 
 `editions.services.enqueue_edition(user, date)` creates the user's edition for that date (or re-queues it if it failed) and enqueues `editions.tasks.build_user_edition`. The worker builds editions one at a time, oldest `queued_at` first, and records the counts, EPUB path or error on the edition. Failed editions can be retried from the admin (Editions → "Retry selected failed editions"); a retry goes to the back of the queue.
 
-One at a time is how the server fits the 1 GB droplet:
+Running one edition at a time bounds memory usage.
 
-- `db_worker` runs tasks one after another in a single process, so one `worker` process means one edition at a time. Keep `dokku ps:scale bitesize worker=1`.
+- `db_worker` runs tasks one after another in a single process, so one `worker` process means one edition at a time. Keep a single worker process.
 - If a second worker runs anyway, a task that finds another edition `running` puts itself back in the queue for a minute later instead of building in parallel.
 - An edition `running` for more than `EDITION_STALE_AFTER` (2 hours) lost its worker (crash or deploy); the next task marks it failed so it can be retried.
 
@@ -118,7 +118,7 @@ After an edition is built, the worker sends the `editions.signals.edition_built`
 
 `python server/manage.py enqueue_due_editions` queues today's edition for every active reader whose delivery time (`Profile.delivery_time`, in `Profile.timezone`) has passed and who has no edition for their local date yet. Running it again the same day queues nothing more. Readers without a Kindle address or without active sources are skipped, with an `INFO` log line saying why. An edition that already exists for the day, failed ones included, counts as done: retry failures from the admin.
 
-Dokku runs it every ten minutes from the `cron` entry in the repo-root `app.json` (`dokku cron:list bitesize` shows it). Cron uses the server's clock (UTC); each reader's time zone is applied by the command. An edition is queued up to ten minutes after the delivery time, plus its wait in the queue and its build time. A delivery time after 23:50 local is never reached, because the next run already falls on the next local day.
+The `cron` entry in the repo-root `app.json` runs the command every ten minutes. Cron uses the server's clock (UTC), and the command applies each reader's time zone. An edition is queued up to ten minutes after the delivery time, plus its wait in the queue and its build time. A delivery time after 23:50 local is never reached, because the next run already falls on the next local day.
 
 `app.json` also runs `backup_database` daily at 03:00 UTC: see [Backups](#backups).
 
@@ -126,47 +126,54 @@ Dokku runs it every ten minutes from the `cron` entry in the repo-root `app.json
 
 ## Deploy (Dokku)
 
+Use your own app name, host, and deployment remote. Supply `DJANGO_SECRET_KEY` from your deployment environment.
+
 ```bash
-dokku apps:create bitesize
-dokku builder:set bitesize selected dockerfile
-dokku ports:set bitesize http:80:8000
-dokku storage:create bitesize                          # /var/lib/dokku/data/storage/bitesize
-chown 1000:1000 /var/lib/dokku/data/storage/bitesize   # the image runs as uid 1000
-dokku storage:mount bitesize bitesize --container-dir /app/data
-dokku config:set bitesize DJANGO_SECRET_KEY=... \
-  DJANGO_ALLOWED_HOSTS=bitesize.victorsalles.com \
-  DJANGO_CSRF_TRUSTED_ORIGINS=https://bitesize.victorsalles.com
-git push dokku <branch>:main
-dokku ps:scale bitesize web=1 worker=1
-dokku letsencrypt:enable bitesize
+app_name=example-digest
+app_host=digest.example.com
+deploy_remote=example-host
+
+dokku apps:create "$app_name"
+dokku builder:set "$app_name" selected dockerfile
+dokku ports:set "$app_name" http:80:8000
+dokku storage:create "$app_name"
+chown 1000:1000 "/var/lib/dokku/data/storage/$app_name"
+dokku storage:mount "$app_name" "$app_name" --container-dir /app/data
+dokku config:set "$app_name" DJANGO_SECRET_KEY="${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}" \
+  DJANGO_ALLOWED_HOSTS="$app_host" \
+  DJANGO_CSRF_TRUSTED_ORIGINS="https://$app_host"
+git push "$deploy_remote" HEAD:main
+dokku ps:scale "$app_name" web=1 worker=1
+dokku letsencrypt:enable "$app_name"
 ```
 
-`storage:create` replaces the deprecated `storage:ensure-directory`. An app mounted the old way (`dokku storage:mount bitesize /var/lib/dokku/data/storage/bitesize:/app/data`) uses the same host directory and needs no change. `dokku storage:report bitesize` shows the mount.
+For an existing installation, use `dokku storage:report "$app_name"` to locate the mounted host directory.
 
 With `DJANGO_DEBUG` off the app redirects plain HTTP to HTTPS (except `/healthz`, so container health checks can call it directly), sends HSTS, and marks the session and CSRF cookies secure. `python server/manage.py check --deploy` should report only `security.W021` (HSTS preload, deliberately off).
 
-Everything that must survive a deploy lives under the `/app/data` mount: the SQLite file (`DJANGO_DB_PATH`), built EPUBs (`DJANGO_EDITIONS_DIR`) and backups (`DJANGO_BACKUP_DIR`). The image sets the first two to `/app/data/...`, and backups default to the database's folder. Without the mount every deploy starts from an empty database. Cron entries from `app.json` are picked up on deploy (`dokku cron:list bitesize`).
+Everything that must survive a deploy lives under the `/app/data` mount: the SQLite file (`DJANGO_DB_PATH`), built EPUBs (`DJANGO_EDITIONS_DIR`) and backups (`DJANGO_BACKUP_DIR`). The image sets the first two to `/app/data/...`, and backups default to the database's folder. Without the mount every deploy starts from an empty database. Cron entries from `app.json` are picked up on deploy (`dokku cron:list "$app_name"`).
 
 ## Backups
 
-`python server/manage.py backup_database` copies the database with SQLite's backup API, which is consistent while the web and worker processes write, to `DJANGO_BACKUP_DIR/server-<UTC timestamp>.sqlite3`, then deletes all but the newest `DJANGO_BACKUP_KEEP`. Dokku runs it daily at 03:00 UTC. On the host the copies are in `/var/lib/dokku/data/storage/bitesize/backups/`.
+`python server/manage.py backup_database` uses SQLite’s backup API to copy the live database to `DJANGO_BACKUP_DIR/server-<UTC timestamp>.sqlite3`. It retains the newest `DJANGO_BACKUP_KEEP` copies. The repo-root `app.json` schedules the backup. On a Dokku host, find the backup directory under the app’s persistent mount.
 
-They sit on the droplet's own disk, so they cover a bad migration or a corrupted file, not losing the droplet. Copy one off now and then:
+A backup on the same host covers corruption and failed migrations. Keep separate copies for host loss.
 
 ```bash
-scp personal-droplet:/var/lib/dokku/data/storage/bitesize/backups/server-<timestamp>.sqlite3 .
+scp operator@host.example.com:/path/to/backups/server-YYYYMMDD.sqlite3 .
 ```
 
-To restore, on the droplet:
+To restore, run these commands on the host with the `app_name` selected above. Set `backup_file` to the filename of the copy you want to restore.
 
 ```bash
-dokku ps:stop bitesize
-cd /var/lib/dokku/data/storage/bitesize
+backup_file=server-YYYYMMDD.sqlite3
+dokku ps:stop "$app_name"
+cd "/var/lib/dokku/data/storage/$app_name"
 mv server.sqlite3 server.sqlite3.broken
 rm -f server.sqlite3-wal server.sqlite3-shm    # WAL of the old file; would corrupt the restored one
-cp backups/server-<timestamp>.sqlite3 server.sqlite3
+cp "backups/$backup_file" server.sqlite3
 chown 1000:1000 server.sqlite3
-dokku ps:start bitesize
+dokku ps:start "$app_name"
 ```
 
 Built EPUBs are not backed up.

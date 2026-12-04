@@ -18,17 +18,17 @@
   <a href="#configuration">Configuration</a>
 </p>
 
-BiteSIze runs on one machine. It fetches the feeds you pick, pulls full article text, filters and summarizes with AI, and writes a magazine-style EPUB into `output/`. Kindle email and iCloud Books are extra steps: they fire when they are configured, and they are skipped when they are not.
+BiteSIze runs on your machine. It fetches the feeds you pick, extracts full article text, filters and summarizes stories with AI, and writes a magazine-style EPUB into `output/`. You can also send the edition to Kindle by email or copy it to iCloud Books.
 
 <p align="center">
-  <img src="docs/screenshots/carousel-book.webp" width="360" alt="A demo edition on a Kindle-sized screen, cycling through the library cover, edition cover, section cover, section index and an article page">
-  <br><sub>A demo edition with made-up stories: library cover, edition cover, section cover, section index, article.</sub>
+  <img src="docs/screenshots/carousel-book.webp" width="360" alt="A fictional edition showing the cover, contents, edition topics, a section opener, and an article">
+  <br><sub>A fictional edition rendered in a browser at Kindle Paperwhite proportions.</sub>
 </p>
 
 <details>
-<summary>All ebook pages</summary>
+<summary>See the five page types side by side</summary>
 
-![Library cover, edition cover, section cover, section index and article, side by side](docs/screenshots/book-tour.png)
+![The Número do dia cover, single-column contents, edition topics, Tecnologia section opener, and a sample article](docs/screenshots/book-tour.png)
 
 </details>
 
@@ -37,9 +37,9 @@ BiteSIze runs on one machine. It fetches the feeds you pick, pulls full article 
 
 ## Features
 
-- **Magazine EPUB** — section covers, a global cover, ranked stories, and reflowable HTML that a stock Kindle can open (no in-book JavaScript).
+- **Magazine EPUB** — a grayscale **Número do dia** cover, single-column contents with continuous story numbers, a topics page, section openers, and reflowable articles.
 - **Local dashboard** — settings, RSS sources, live headline Preview, and a **Run digest** button that starts the same job as the morning run.
-- **AI that can be down** — Antigravity (`agy`), Gemini CLI, or Ollama. If none answer, the digest still writes: length-based scores, no summaries.
+- **AI backends** — Antigravity (`agy`), Gemini CLI, or Ollama. If the selected backend fails, BiteSIze still writes the EPUB with length-based scores.
 - **Optional delivery** — SMTP to `@kindle.com`, copy into iCloud Books. Failures never abort the EPUB.
 - **Optional extra sections** — Gmail threads and Calendar events, off until you turn them on.
 - **Optional Jev triage** — ads, compiled relevance from your ranked themes, `resumo` / `artigo-completo`, and pt-BR temas. Summaries still come from the writing model.
@@ -65,25 +65,23 @@ Open the dashboard, add feeds, pick an AI backend, and paste the write-API token
 </p>
 
 <details>
-<summary>Each dashboard tab</summary>
+<summary>See the dashboard tabs for settings, sources, Jev, and Kindle</summary>
 
 | Settings | Sources |
 | --- | --- |
 | ![Settings tab: integrations and AI backend](docs/screenshots/dashboard-settings.png) | ![Sources tab: RSS feeds by category, each with an on/off switch](docs/screenshots/dashboard-sources.png) |
 | **Jev** | **Kindle** |
-| ![Jev tab: run list and the ranked topic table](docs/screenshots/dashboard-jev.png) | ![Kindle tab: Send-to-Kindle address and SMTP fields](docs/screenshots/dashboard-kindle.png) |
+| ![Jev tab with an empty run list and the topic ranking table](docs/screenshots/dashboard-jev.png) | ![Kindle tab with empty address and credential fields](docs/screenshots/dashboard-kindle.png) |
 
 </details>
 
-Then build a book:
+Build an EPUB with all enabled feeds:
 
 ```bash
-python main.py --all                         # all enabled feeds
 python main.py --all --no-kindle --no-books  # EPUB only
-python main.py                               # interactive source pick
 ```
 
-Output lands in `./output/`. With `ai_language=pt-BR` the file is named like `Resumo de Notícias - …`.
+Run `python main.py` to pick sources interactively, or `python main.py --all` to include any configured delivery steps. Output lands in `./output/`. With `ai_language=pt-BR` the file is named like `Resumo de Notícias - …`.
 
 > [!IMPORTANT]
 > `.env` and `sources.json` **seed** an empty database once. After that, live settings live in `data/bitesize.db`. Change them in the dashboard, not by re-editing `.env`.
@@ -95,15 +93,15 @@ The database default is **Antigravity** (`agy`) with `gemini-3.8-flash-high`, su
 | Backend | What you install |
 | --- | --- |
 | Antigravity (default) | `agy` CLI, authenticated |
-| [Ollama](https://ollama.com/) | `ollama pull llama3:8b`, then `AI_BACKEND=ollama` |
-| Gemini CLI | `npm install -g @google/gemini-cli`, then `AI_BACKEND=gemini` |
+| [Ollama](https://ollama.com/) | Ollama and `ollama pull llama3:8b` |
+| Gemini CLI | `npm install -g @google/gemini-cli` |
 
 > [!TIP]
 > You can try the pipeline with no AI at all. You will get a ranked EPUB without summaries. Ollama is the no-cloud option once a model is pulled.
 
 ## How it works
 
-`main.py` is the only orchestrator. The daily job and the dashboard **Run digest** button both call `python main.py --all`.
+The daily job and the dashboard **Run digest** button both call `python main.py --all`.
 
 ```mermaid
 flowchart LR
@@ -121,12 +119,18 @@ flowchart LR
 1. **Fetch** enabled feeds in parallel, then the article bodies. If a body is thin, try archive mirrors.
 2. **Optional Gmail / Calendar** inject extra sections when those flags are on.
 3. **Filter, summarize, score** in batches. Jev can run first when it is enabled and keyed. Headline-only items are dropped.
-4. **Assemble** section covers, a global cover, and magazine layers (hero, teasers, ranked list).
+4. **Assemble** the cover, linked contents, edition topics, section openers, and article pages.
 5. **Write** the EPUB. Then send and copy if those phases are configured.
 
-Stories carry a 0–100 relevance score (shown as 0–10 in the book). Sections sort highest-first. Tags on each story: `resumo` or `artigo-completo`, plus temas from a fixed pt-BR list.
+### Inside the EPUB
 
-Stock Kindle has **no JavaScript**. The book uses internal links, covers, and reflowable HTML only. For a layout closer to e-ink than Apple Books, use [Kindle Previewer 3](https://www.amazon.com/gp/feature.html?docId=1003018611).
+- **Cover.** The default `cover_style` is `numero` (style B, **Número do dia**). Its grayscale artwork highlights the lead story and other picks from the edition. You can change the style under **Settings → EPUB layout**.
+- **Contents.** The first reading page links to the lead story and groups the rest by section in one column. Story numbers continue across sections.
+- **Edition topics.** When the stories have topic tags, **Temas da edição** shows the distribution of mentions and links to matching stories by number.
+- **Section openers.** Each section starts with its lead and a linked list of the remaining stories, with reading times and relevance scores.
+- **Articles.** Pages show the source, reading time, and available summary and tags. Longer reads can show key points and a linked outline when that material is available. The book displays relevance on a 0–10 scale.
+
+The EPUB uses reflowable HTML and internal links. Check device rendering with [Kindle Previewer](https://kdp.amazon.com/en_US/help/topic/G202131170).
 
 ## Optional phases
 
@@ -134,14 +138,14 @@ Each phase works when its settings are present and is skipped when they are not.
 
 ### Kindle
 
-Set `KINDLE_EMAIL` (`you@kindle.com`) and Gmail SMTP. Use a [Google App Password](https://myaccount.google.com/apppasswords), not your normal password. Whitelist the sender under Amazon → Personal Document Settings.
+Enter your Send-to-Kindle address and SMTP settings on the **Kindle** tab. With Gmail SMTP, use a Google App Password. Add the sender to Amazon's approved list under **Personal Document Settings**. [Google App Passwords](https://support.google.com/accounts/answer/185833)
 
 <img src="docs/screenshots/dashboard-kindle.png" width="70%" alt="Dashboard Kindle tab: Send-to-Kindle address and SMTP fields, with a test email button">
 
 Skip with `--no-kindle` or by turning off Kindle delivery in Settings.
 
 > [!WARNING]
-> Amazon does not auto-delete Send-to-Kindle personal documents. Each morning’s file has a new name, so the library grows. Periodically delete old digests in [Manage Your Content](https://www.amazon.com/mycd) (filter **Docs**), then sync the device.
+> Each morning’s file has a new name. To clear old digests, delete them from the **Docs** view and sync the device. [Manage Your Content](https://www.amazon.com/mycd)
 
 ### iCloud Books
 
@@ -214,6 +218,6 @@ pytest tests/ -v --cov
 | --- | --- |
 | [ROADMAP.md](ROADMAP.md) | What is shipped vs what comes next |
 | [ISSUES.md](ISSUES.md) | Known problems in the running app |
-| [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md) | Dev commands |
+| [Local development](docs/LOCAL_DEV.md) | Dev commands |
+| [Documentation screenshots](scripts/doc-screenshots/README.md) | Reproduce the demo images |
 | [SECURITY.md](SECURITY.md) | Threat model and how to report issues |
-| [CLAUDE.md](CLAUDE.md) | Agents working in this repo |

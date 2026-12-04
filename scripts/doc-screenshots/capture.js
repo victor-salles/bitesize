@@ -20,21 +20,35 @@ if (!BOOK) throw new Error('usage: capture.js <unzipped-book-dir> [out-dir]');
 const LAPTOP = { width: 1440, height: 900 };
 // Kindle Paperwhite (11th gen): 1236x1648 px at 300 ppi, shown here at half size in CSS pixels.
 const KINDLE = { width: 618, height: 824 };
+const DEVICE_WIDTH = KINDLE.width + 60;
+const STRIP_GAP = 28;
 
 // A Kindle-like frame around one EPUB page. Grayscale because the screen is e-ink.
-function devicePage(src, caption) {
+function devicePage(content) {
   return `<!doctype html><meta charset="utf-8">
 <style>
   body { margin: 0; padding: 32px; background: #f2f1ee; font: 15px -apple-system, system-ui, sans-serif; }
   figure { margin: 0; display: inline-flex; flex-direction: column; align-items: center; gap: 14px; }
   .device { background: #1d1d1f; border-radius: 34px; padding: 44px 30px 60px; box-shadow: 0 12px 30px rgba(0,0,0,.18); }
   iframe, img.page { display: block; width: ${KINDLE.width}px; height: ${KINDLE.height}px; border: 0; background: #fff; filter: grayscale(1); }
+  img.page { object-fit: contain; }
   figcaption { color: #555; }
+  #strip { display: flex; gap: ${STRIP_GAP}px; width: max-content; }
 </style>
-<figure><div class="device">${src.endsWith('.jpg') ? `<img class="page" src="${src}" style="object-fit:contain;background:#fff">` : `<iframe src="${src}"></iframe>`}</div><figcaption>${caption}</figcaption></figure>`;
+${content}`;
+}
+
+function deviceFigure(screen) {
+  const page = screen.page.endsWith('.jpg')
+    ? `<img class="page" src="${screen.page}">`
+    : `<iframe src="${screen.page}"></iframe>`;
+  return `<figure><div class="device">${page}</div><figcaption>${screen.caption}</figcaption></figure>`;
 }
 
 (async () => {
+  for (const screen of SCREENS.book) {
+    fs.accessSync(path.join(BOOK, screen.page), fs.constants.R_OK);
+  }
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome' });
 
@@ -50,7 +64,7 @@ function devicePage(src, caption) {
     await dash.goto(BASE + '/');
     await dash.waitForLoadState('networkidle');
     await dash.click(`button.tab[data-tab="${s.tab}"]`);
-    await dash.waitForTimeout(1200);
+    await dash.waitForLoadState('networkidle');
     await dash.screenshot({ path: path.join(OUT, s.file) });
     console.log('ok', s.file);
   }
@@ -59,21 +73,19 @@ function devicePage(src, caption) {
   const book = await browser.newPage({ viewport: { width: 760, height: 1100 }, deviceScaleFactor: 2 });
   const wrapper = path.join(BOOK, '_device.html');
   for (const s of SCREENS.book) {
-    fs.writeFileSync(wrapper, devicePage(s.page, s.caption));
+    fs.writeFileSync(wrapper, devicePage(deviceFigure(s)));
     await book.goto(pathToFileURL(wrapper).href);
-    await book.waitForTimeout(600);
     await book.locator('figure').screenshot({ path: path.join(OUT, s.file) });
     console.log('ok', s.file);
   }
 
-  // All four pages side by side, for the top of the README.
-  const strip = SCREENS.book.map((s) => devicePage(s.page, s.caption).split('<figure>')[1].replace(/^/, '<figure>')).join('');
-  fs.writeFileSync(wrapper, devicePage(SCREENS.book[0].page, '').split('<figure>')[0] +
-    `<div style="display:flex;gap:28px">${strip}</div>`);
-  const wide = await browser.newPage({ viewport: { width: 3700, height: 1100 }, deviceScaleFactor: 1 });
+  // Give each page the same width in the side-by-side README image.
+  const strip = SCREENS.book.map(deviceFigure).join('');
+  const width = SCREENS.book.length * (DEVICE_WIDTH + STRIP_GAP) - STRIP_GAP + 64;
+  fs.writeFileSync(wrapper, devicePage(`<div id="strip">${strip}</div>`));
+  const wide = await browser.newPage({ viewport: { width, height: 1100 }, deviceScaleFactor: 1 });
   await wide.goto(pathToFileURL(wrapper).href);
-  await wide.waitForTimeout(800);
-  await wide.locator('div[style]').screenshot({ path: path.join(OUT, 'book-tour.png') });
+  await wide.locator('#strip').screenshot({ path: path.join(OUT, 'book-tour.png') });
   console.log('ok book-tour.png');
 
   fs.unlinkSync(wrapper);

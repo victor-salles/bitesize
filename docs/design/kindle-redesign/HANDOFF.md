@@ -1,6 +1,6 @@
 # Kindle redesign — handoff para implementação
 
-Design aprovado no canvas (claude.ai, privado). Este arquivo + `mockups/` são a fonte da verdade para implementar.
+Use este documento e os arquivos em `mockups/` como referência de implementação.
 
 - `mockups/*.dc.html` — um arquivo por tela, 600×800 (proporção 3:4 do Kindle). HTML com estilos inline: cores, tamanhos, espaçamentos e estrutura estão ali. `{{x}}`, `<sc-for>` e `<sc-if>` são templates do editor; os dados de exemplo ficam em `renderVals()` no `<script>` de cada arquivo. **Leia como especificação visual, não copie o HTML** (o Kindle não roda JS nem flex/grid de forma confiável).
 - Conteúdo de exemplo é fictício. Números de demo (tempo de leitura, "Edição 312", tendências "vs. ontem") precisam ser calculados.

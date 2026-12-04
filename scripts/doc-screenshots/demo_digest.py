@@ -9,33 +9,43 @@ layout without fetching feeds, calling an AI backend or reprinting anyone's arti
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from epub import generate_epub  # noqa: E402
+import settings_store  # noqa: E402
+from config import use_settings  # noqa: E402
+from edition_data import EditionMeta  # noqa: E402
+from settings_store import Settings  # noqa: E402
+from xhtml import slugify  # noqa: E402
 
+DEMO_DATE = datetime(2026, 11, 24, 6, 50)
 BODY = (
-    "Este é um texto de exemplo para a documentação do BiteSize. Ele ocupa o lugar do "
-    "artigo completo que o digest extrai da fonte original, com parágrafos, capitular e "
-    "a mesma tipografia que aparece no Kindle.\n\n"
-    "Na edição real, cada matéria traz o texto da fonte, um resumo escrito pelo modelo "
-    "escolhido nas configurações e uma nota de relevância de 0 a 10 calculada a partir "
-    "dos temas que você ordenou no painel.\n\n"
-    "As seções aparecem da mais relevante para a menos relevante, e a capa destaca a "
-    "matéria principal da edição junto com as chamadas de outras seções."
+    "A primeira viagem sai pouco depois da meia-noite. Durante o teste, o ônibus "
+    "circulará a cada meia hora e fará as mesmas paradas da linha convencional. "
+    "Um operador acompanhará cada trajeto e poderá assumir a direção a qualquer momento.\n\n"
+    "Sensores instalados no teto e nas laterais ajudam o veículo a reconhecer pedestres, "
+    "ciclistas e carros parados. A equipe também vai registrar o consumo de energia e "
+    "o tempo de recarga entre as viagens.\n\n"
+    "Ao fim do piloto, a prefeitura vai publicar os resultados e ouvir os passageiros "
+    "antes de decidir se amplia o serviço para outras linhas noturnas."
 )
 
 
-def story(title: str, source: str, summary: str, relevance: int, temas: list[str], tipo: str = "artigo-completo") -> dict:
-    slug = title.lower().replace(" ", "-")[:40]
+def story(
+    title: str, source: str, summary: str, relevance: int, temas: list[str],
+    tipo: str = "artigo-completo", content: str = "",
+) -> dict:
     return {
         "title": title,
         "source": source,
-        "url": f"https://example.com/{slug}",
-        "published": "2026-11-08T06:30:00",
+        "url": f"https://example.com/{slugify(title)}",
+        "published": "24 nov, 06:30",
         "summary": summary,
-        "content": BODY,
+        "content": content,
         "relevance": relevance,
         "relevance_source": "demo",
         "tipo": tipo,
@@ -45,9 +55,9 @@ def story(title: str, source: str, summary: str, relevance: int, temas: list[str
 
 SECTIONS = {
     "Tecnologia": [
-        story("Cidade testa ônibus elétricos sem motorista em linha noturna",
+        story("Cidade testa ônibus elétricos sem motorista à noite",
               "Jornal Exemplo", "Piloto de seis meses cobre 12 km entre o centro e o aeroporto, com um operador a bordo.",
-              92, ["tecnologia", "brasil"]),
+              92, ["tecnologia", "brasil"], content=BODY),
         story("Nova bateria de sódio promete carga completa em dez minutos",
               "Revista Modelo", "Laboratório divulga protótipo sem lítio; produção em escala ainda depende de testes de durabilidade.",
               81, ["tecnologia", "ciência"]),
@@ -78,13 +88,17 @@ SECTIONS = {
 
 GLOBAL_COVER = {
     "headline": SECTIONS["Tecnologia"][0]["title"],
-    "editorial": "Uma edição de exemplo, montada com matérias fictícias para mostrar o layout do digest.",
 }
 
 
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "demo.epub")
-    generate_epub(SECTIONS, {}, GLOBAL_COVER, out)
+    with TemporaryDirectory() as scratch, patch.object(settings_store, "DB_PATH", Path(scratch) / "demo.db"):
+        # The EPUB builder's imports load the enabled topic tags from SQLite.
+        from epub import generate_epub
+
+        with use_settings(Settings()):
+            generate_epub(SECTIONS, {}, GLOBAL_COVER, out, meta=EditionMeta(now=DEMO_DATE))
     print(out)
 
 

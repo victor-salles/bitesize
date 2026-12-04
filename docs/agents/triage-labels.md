@@ -12,4 +12,4 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
-The label is also the owner: `ready-for-human` is Victor's, `ready-for-agent` is an agent's. See `docs/agents/issue-tracker.md`.
+The label also identifies the owner. `ready-for-human` is for the maintainer and `ready-for-agent` is for an agent. See [the issue tracker guide](issue-tracker.md).

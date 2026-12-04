@@ -1,39 +1,11 @@
 # Kindle jailbreak (current methods, OTA blocking, KOReader for BiteSIze): research note
 
 **Date:** 31 October 2026  
-**Scope:** Personal project. The user owns a **Kindle Paperwhite 11th gen (PW5, 2021) on firmware 5.19.1** and wants to jailbreak it to unlock features beyond the stock reader. BiteSIze emails a daily EPUB digest to the Kindle today (see [2026-08-14-kindle-interactive-epub.md](2026-08-14-kindle-interactive-epub.md) for stock-Kindle limits and [2026-08-30-kindle-auto-delete.md](2026-08-30-kindle-auto-delete.md) for the cloud-clutter problem).  
+**Scope:** Compatibility research on stock Kindle and KOReader for reading BiteSIze editions. Related notes cover [stock Kindle options](2026-08-14-kindle-interactive-epub.md) and [Kindle document retention](2026-08-30-kindle-auto-delete.md).
+
 **Method:** Community-canonical sources first. The KindleModding wiki and the **data files its Jailbreak Wizard actually runs on** (`jailbreaks.json`, `models.json`, `jailbreakFinder.js`), plus each method's page source on GitHub. Then KOReader source code and wiki, MobileRead, Amazon help pages, and dated news for firmware rollouts. Uncertain facts are marked as such. This note links to the canonical guides and does not restate exploit steps.
 
 **How to read this:** Jailbreak support is a moving target. Amazon is rolling out new firmware **right now** (5.20.2, reported 30–31 Oct 2026). Every version range below comes from the wizard's data as fetched on 31 Oct 2026. Re-run the [Jailbreak Wizard](https://kindlemodding.org/jailbreak-wizard.html) before you start; it overrides this note.
-
----
-
-## Your device: PW5 on 5.19.1
-
-**Verdict: jailbreakable today.** The wizard's rules match three methods for PW5 at 5.19.1. The wizard lists them in this order, and the first one is its recommendation:
-
-| Order | Method | PW5 firmware range (wizard data) | Needs | Notes |
-|---|---|---|---|---|
-| **1 (recommended)** | [SpiderCat](https://kindlemodding.org/jailbreaking/SpiderCat/) | 5.16.3 – 5.19.5 | Wi-Fi, no PC required | Released 1 Sep 2026. You open a book, sideloaded over USB or downloaded in the Kindle browser. |
-| 2 | [Véra](https://kindlemodding.org/jailbreaking/Vera/) | 5.17.1 – 5.20.1.0.2 | Wi-Fi, Kindle browser | Released 10 Aug 2026. You download two books in the browser and set font/theme values. Its page says it covers "all firmwares up to 5.20.1" on KT5, PW5, KT6, PW6, CS, KS, KS2. |
-| 3 | [SpringBreak](https://kindlemodding.org/jailbreaking/SpringBreak/) | 5.18.1 – 5.19.2.0.1 | PC + USB, Kindle **registered** to Amazon | Released 22 Jun 2026. The wizard drops it if the device can't be registered. |
-
-Sources: [`jailbreaks.json`](https://kindlemodding.org/jailbreaks.json) (last commit "Shadow/Add Shadow to jailbreaks.json", 25 Oct 2026, per the [repo history](https://github.com/KindleModding/kindlemodding.github.io/commits/main/static/jailbreaks.json)) and the matching logic in [`jailbreakFinder.js`](https://kindlemodding.org/jailbreakFinder.js). I re-ran that logic offline for PW5:
-
-| If your PW5 ends up on… | Methods the wizard returns |
-|---|---|
-| 5.19.1 (now) or 5.19.2 | SpiderCat, Véra, SpringBreak (SpringBreak only if the device can register) |
-| 5.19.6 – 5.20.1.x | Véra only |
-| **5.20.2** (rolling out now) | **None** |
-
-**What to avoid:**
-
-- **Letting it update.** [Notebookcheck (31 Oct 2026)](https://www.notebookcheck.net/Kindle-s-latest-software-update-introduces-useful-feature.1438412.0.html) says 5.20.2 is rolling out automatically, is about 643 MB, and has no published device list yet. Whether PW5 gets it is **unknown**. 5.20.2 is above every range in the wizard data. Keep Airplane Mode on and fill storage before you go online again (section 3).
-- **Methods outside your range.** WinterBreak stops at 5.18.0.2, Sanctuary at 5.18.3, AdBreak at 5.18.5.0.1, and Nosebleed at 5.18.6 for PW5. Shadow does not list PW5, and LanguageBreak stops at 5.16.2.1.1 ([LanguageBreak](https://kindlemodding.org/jailbreaking/Legacy/LanguageBreak.html)).
-- **The per-model table on the wiki.** The `jailbreak` column in [`models.json`](https://kindlemodding.org/models.json) still lists only Sanctuary / WinterBreak2 / WinterBreak / SpringBreak / AdBreak for PW5, and neither SpiderCat nor Véra. It lags `jailbreaks.json`, which is what the wizard actually uses.
-- **Factory reset.** KindleModding says not to do one "without an experienced person's advice" ([Jailbreaking lander](https://kindlemodding.org/jailbreaking/)).
-
-**Downgrade?** You don't need one: 5.19.1 is covered. For the record, downgrading **requires an existing jailbreak** and can't go below the firmware the device shipped with. KindleModding also warns that "some models might not be able to downgrade below 5.18.x" because of bootloader hardening ([Downgrading](https://kindlemodding.org/firmware-and-flashing/downgrading/)). PW5 shipped on 5.14.0 ([`models.json`](https://kindlemodding.org/models.json)). If the device reaches 5.20.2 before you jailbreak, waiting for a new method is the only option. Downgrading isn't one.
 
 ---
 
@@ -41,7 +13,7 @@ Sources: [`jailbreaks.json`](https://kindlemodding.org/jailbreaks.json) (last co
 
 - **Firmware:** `⋮ (three dots) → Settings → Device options → Device info`. The version is the dotted number after "Kindle". Write down **every** segment (e.g. `5.19.1` vs `5.19.1.0.1`). The wizard compares all of them ([Véra step 2](https://kindlemodding.org/jailbreaking/Vera/), [Wizard](https://kindlemodding.org/jailbreak-wizard.html)).
 - **Model:** the same Device info screen shows the model name on newer devices. Otherwise use the serial there, on the back of the device, or at amazon.com/mydevices ([Amazon: Identify Your Kindle E-Reader](https://www.amazon.com/gp/help/customer/display.html?nodeId=GK33S847NN4V6Y83)).
-- **Serial prefix → model:** the wizard asks for the first 8 serial characters. Serials starting with `G` use **characters 4–6** as the device code. Older hex-style serials use characters 3–4 ([`jailbreakFinder.js`](https://kindlemodding.org/jailbreakFinder.js) `getSerialInfo`). The code → model map is [`models.json`](https://kindlemodding.org/models.json). PW5 codes: `1LG 1Q0 1PX 1VD 219 21A 2BH 2BJ 2DK`. Example: a serial starting `G0011PX…` has code `1PX`, which maps to PW5.
+- **Serial prefix → model:** the wizard asks for the first 8 serial characters. Serials starting with `G` use **characters 4–6** as the device code. Older hex-style serials use characters 3–4 ([`jailbreakFinder.js`](https://kindlemodding.org/jailbreakFinder.js) `getSerialInfo`). The code → model map is [`models.json`](https://kindlemodding.org/models.json).
 - **Registration and ads:** the wizard also asks whether the device can register with Amazon ("Amazon can blacklist them") and whether it shows lock-screen ads. AdBreak needs ads; WinterBreak and SpringBreak need registration ([Wizard](https://kindlemodding.org/jailbreak-wizard.html), [`jailbreaks.json`](https://kindlemodding.org/jailbreaks.json)).
 
 ---
@@ -79,7 +51,7 @@ From [Prevent Automatic Updates](https://kindlemodding.org/jailbreaking/prevent-
 
 - Updates can trigger when you open the Store, register, connect to Wi-Fi "even briefly", or reboot while online.
 - **Turn on Airplane Mode first**, then **fill storage until only 50–90 MB is free**, so an update can't download.
-- **PW5 is 11th gen and uses MTP**, so the `Filler.sh` script "will not work". Copy the matching pre-made filler files from [Crosunt223/Kindle-Filler-Disk/MTP](https://github.com/Crosunt223/Kindle-Filler-Disk/tree/main/MTP) (`fill_8gb.zip`, `fill_16gb.zip`, `fill_32gb.zip`, …) to the root manually. macOS has no built-in MTP client. [OpenMTP](https://openmtp.ganeshrvel.com/) lists the Kindle Paperwhite as compatible. That tool choice is mine, not KindleModding's.
+- **PW5 is 11th gen and uses MTP**, so the `Filler.sh` script "will not work". Copy the matching pre-made filler files from [Crosunt223/Kindle-Filler-Disk/MTP](https://github.com/Crosunt223/Kindle-Filler-Disk/tree/main/MTP) (`fill_8gb.zip`, `fill_16gb.zip`, `fill_32gb.zip`, …) to the root manually. macOS has no built-in MTP client. [OpenMTP](https://openmtp.ganeshrvel.com/) lists the Kindle Paperwhite as compatible.
 - Delete any `update*.bin`, `update.partial.bin` or `update.bin.tmp.partial` in the storage root. If none exist, nothing has downloaded yet.
 - Check Device info for 50–90 MB free before turning Wi-Fi on. SpiderCat and Véra **need Wi-Fi during the jailbreak**, which is why the storage fill matters.
 - The legacy trick of creating a **folder** named `update.bin.tmp.partial` is documented only for **firmware ≤ 5.10.x** ([Disabling OTA Updates](https://kindlemodding.org/jailbreaking/Legacy/post-jailbreak/disable-ota.html)). It does not apply to 5.19.1.
@@ -137,25 +109,6 @@ NiLuJe's MobileRead snapshots (the classic source for KUAL/MRPI/USBNet) are not 
 | **Losing the jailbreak** | Updates can remove it, hence update blocking ([lander](https://kindlemodding.org/jailbreaking/)). A factory reset on a jailbroken, update-blocked device "prevents normal installation of official update files". Recovery is to reflash the matching `.bin` from FTVDB, then re-jailbreak ([Recovering From a Reset](https://kindlemodding.org/jailbreaking/faq/recovering-from-a-reset.html)). |
 | **Recovery tools** | Jobman Recovery Mode (≥ 5.16.3, experimental): you tap during the boot window, create a `JOBMAN_RECOVERY` file, or it starts automatically after 3+ quick reboots. It can generate logs and offers USB SSH ([Kindle Recovery](https://kindlemodding.org/jailbreaking/faq/kindle-recovery.html)). You have to install it from Jobman first. |
 | **Undo** | Re-enable OTA (`ota.sh` or Jobman), factory reset, then install a same-or-newer `.bin` ([Unjailbreaking](https://kindlemodding.org/jailbreaking/faq/unjailbreaking.html)). |
-
----
-
-## 6. Checklist (PW5 on 5.19.1)
-
-Follow the linked guide at every step. This list only puts them in order.
-
-1. **Now:** Airplane Mode **on**. Don't open the Store, don't register, don't reboot while online.
-2. Confirm the full firmware string and serial in Device info (section 1).
-3. Back up `documents/` over MTP (OpenMTP on macOS). Optional, but recommended before anything risky.
-4. Fill storage to 50–90 MB free with the **MTP filler files**. Delete any `update*.bin` / `.partial` in the root, then check free space in Device info ([Prevent Automatic Updates](https://kindlemodding.org/jailbreaking/prevent-auto-update/)).
-5. Read the [Jailbreaking lander](https://kindlemodding.org/jailbreaking/) top to bottom (the wizard shows a warning until you do), then run the [Wizard](https://kindlemodding.org/jailbreak-wizard.html). Expect **SpiderCat**.
-6. Wi-Fi on, then follow [SpiderCat](https://kindlemodding.org/jailbreaking/SpiderCat/). If it ends with `abort:no-firm` or fails, try [Véra](https://kindlemodding.org/jailbreaking/Vera/). If the device can register, [SpringBreak](https://kindlemodding.org/jailbreaking/SpringBreak/) is a third option.
-7. After the reboot: delete `.bin` files, **then** the filler ([What's Next](https://kindlemodding.org/jailbreaking/whats-next/index.html)).
-8. Run `;kpm update`, then open [Jobman](https://kindlemodding.org/jailbreaking/whats-next/jailbreaking-manager/). Confirm updates are blocked, and optionally install Recovery.
-9. Run `;kpm install koreader` ([Getting KOReader](https://kindlemodding.org/jailbreaking/whats-next/getting-koreader/)).
-10. Optional for BiteSIze: decide on the OPDS idea (section 4, idea 1) and its exposure question before building anything.
-
-**If the device is already on 5.19.6 – 5.20.1.x:** only Véra applies. **If it's on 5.20.2 or later:** stop and wait for a new method, keeping it full and offline.
 
 ---
 

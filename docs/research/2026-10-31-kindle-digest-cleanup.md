@@ -1,7 +1,8 @@
 # Kindle and Apple Books digest backlog — bulk cleanup research note
 
 **Date:** 31 October 2026  
-**Scope:** Personal project. BiteSIze emails one EPUB per run to an approved `@kindle.com` address (`kindle.py` → `send_to_kindle`) and copies the same file into the iCloud Books folder (`books.py` → `copy_to_icloud_books`). After weeks of daily runs, the Kindle cloud library, the device, and Apple Books all hold a long tail of old digests. `output/` held 129 EPUBs on 31 October 2026 (91 `Resumo de Notícias - …`, 31 `News Digest - …`).  
+**Scope:** Local BiteSIze can send one EPUB per run to a configured Send-to-Kindle address and copy it to iCloud Books. This note covers cleanup when recurring editions accumulate on the device, in the Kindle cloud library, or in Apple Books.
+
 **Method:** Amazon Customer Service pages first (fetched 31 October 2026), then the Amazon Kindle user guide, Apple Support, the Calibre manual, OpenMTP, MobileRead. Forum and blog claims are labelled **community** or **unverified**.  
 **Builds on:** [2026-08-30-kindle-auto-delete.md](2026-08-30-kindle-auto-delete.md). That note covers the absence of an auto-delete API and why BiteSIze should not script Amazon's site. This note adds the bulk-delete mechanics for the device, USB/MTP on macOS, Brazil, Apple Books, and app-side changes tied to the current code.
 
@@ -107,8 +108,8 @@ So a **fixed filename/title would not make a new digest replace the old one.** I
 
 | Field | Code | Value today |
 |---|---|---|
-| Attachment filename | `kindle.py` `send_to_kindle`: `filename=epub_path.name` (from `main.py:285`) | `News Digest - October 30 2026 0651.epub` |
-| Email subject | `kindle.py`: `msg["Subject"] = epub_path.stem` | `News Digest - October 30 2026 0651` |
+| Attachment filename | `kindle.py` `send_to_kindle`: `filename=epub_path.name` (from `main.py:285`) | `News Digest - November 24 2026 0650.epub` |
+| Email subject | `kindle.py`: `msg["Subject"] = epub_path.stem` | `News Digest - November 24 2026 0650` |
 | EPUB title / identifier | `epub.py:766-767`: `set_identifier(f"bitesize-{%Y%m%d%H%M%S}")`, `set_title(f"{digest} – {date} {HH:MM}")` | unique per run |
 
 ### Practical mitigations BiteSIze could implement (proposals, not shipped)

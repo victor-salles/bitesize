@@ -1,14 +1,12 @@
 # Issue tracker: GitHub
 
-Issues live in GitHub Issues on [victor-salles/bitesize](https://github.com/victor-salles/bitesize/issues). Planned work is on the [BiteSIze Server](https://github.com/users/victor-salles/projects/3) project board. Use the `gh` CLI.
-
-Linear was the tracker until 2026-11-13. Old `VIC-*` links in the docs still point there; do not open new Linear tickets.
+Issues live in [the repository’s GitHub Issues](https://github.com/victor-salles/bitesize/issues). Use the `gh` CLI.
 
 ## Conventions
 
-- **Create:** `gh issue create --repo victor-salles/bitesize --title … --body-file … --label <triage label>`, then add it to the board: `gh project item-add 3 --owner victor-salles --url <issue url>`. Use a milestone when the work belongs to one (e.g. `Server MVP`).
+- **Create.** `gh issue create --repo victor-salles/bitesize --title … --body-file … --label <triage label>`. Use a milestone for work that belongs to one.
 - **Read:** `gh issue view <number> --comments`.
-- **List:** `gh issue list --label ready-for-agent` for the agent queue, `--label ready-for-human` for Victor's.
+- **List:** `gh issue list --label ready-for-agent` for the agent queue, `--label ready-for-human` for the maintainer’s.
 - **Comment:** `gh issue comment <number> --body-file …`.
 - **Labels:** `gh issue edit <number> --add-label … --remove-label …`.
 - **Close:** a PR with `Closes #<number>` closes it on merge. Close by hand only for won't-fix or duplicates.
@@ -19,14 +17,14 @@ Linear was the tracker until 2026-11-13. Old `VIC-*` links in the docs still poi
 
 | Label | Owner | Covers |
 |---|---|---|
-| `ready-for-human` | Victor | Decisions, design, review, releases. |
+| `ready-for-human` | Maintainer | Decisions, design, review, releases. |
 | `ready-for-agent` | Agent | Research, tasks, implementation. |
 
-If an issue needs a human answer before agent work, keep the question on Victor's issue and open a new `ready-for-agent` issue once the answer exists.
+If an issue needs a human answer before agent work, keep the question on the maintainer’s issue and open a new `ready-for-agent` issue once the answer exists.
 
 ## Review handshake
 
-Victor's answer is a **comment or a description edit** on the issue. Read those as the spec: `gh issue view <number> --comments`.
+Read the maintainer’s comments and description edits as the specification. Use `gh issue view <number> --comments`.
 
 ## Writing
 

@@ -1,13 +1,11 @@
 ---
 name: linear-review-inbox
-description: Sync with Victor's Linear comments and description edits. Use when looking for how Victor answered, what he changed on Linear issues, or when the user asks what changed in Linear. Do not run automatically at session start. Runs the review-inbox digest instead of opening tickets one by one.
+description: Fetch maintainer comments and description edits from the legacy Linear inbox when the user asks about a past decision or recent changes. Use the review digest to fetch updates.
 ---
 
 # Linear review inbox
 
-Victor answers in Linear by commenting or editing an issue description. Those edits **are** the spec. Status is not the signal.
-
-Do not run this at session start. Run it when you need to know what he said on Linear.
+Run the digest when the user asks about an update in the legacy inbox. Treat the maintainer’s comments and description edits as the source for the requested decision.
 
 ```bash
 source .venv/bin/activate
@@ -16,19 +14,19 @@ python scripts/linear-review-inbox.py
 
 That is the only fetch path. Do not `get_issue` / `list_comments` in a loop to reconstruct this queue. Do not use Linear notifications or Delegate.
 
-Needs Linear credentials in `.env`. Personal API keys are paid-only; on the free plan use the OAuth app’s client id/secret (`LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`) with client-credentials enabled. See `.env.example`.
+Set the Linear OAuth client credentials locally with `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`, or supply an existing token with `LINEAR_ACCESS_TOKEN`.
 
-If the script cannot authenticate, fall back to Linear MCP (`list_issues` with a recent `updatedAt`, then `list_comments` on those issues). Cursor is already signed into Linear.
+If the script cannot authenticate and you have an authorized Linear connection, use `list_issues` with a recent `updatedAt` and `list_comments` on the matching issues.
 
 ## How to read the digest
 
-- Current description + new comments **are** the response. Lead with what he decided, not how Linear stored it.
-- A missing snapshot (first run) prints recent issues he touched. Later runs print only **new** comments and **changed** descriptions.
+- Report the decision from the current description and new comments.
+- A missing snapshot (first run) prints recent issues the maintainer touched. Later runs print only **new** comments and **changed** descriptions.
 - Empty output means do not invent work from stale chat.
 
 ## After absorbing
 
-1. Act on the answers. Do not reassign Victor's ticket to Cursor. If execution follows, open a **new** child assigned to Cursor.
+1. Keep the maintainer’s issue assigned to them. If execution follows, use a child issue.
 2. Leave a short Linear comment if you took an action. Move the ticket on (`Done` when the question is answered).
 3. Then record that you saw this inbox:
 
