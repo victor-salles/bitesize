@@ -124,7 +124,7 @@ flowchart LR
 4. **Assemble** section covers, a global cover, and magazine layers (hero, teasers, ranked list).
 5. **Write** the EPUB. Then send and copy if those phases are configured.
 
-Stories carry a 0–100 relevance score (shown as 0–10 in the book). Sections sort highest-first. Tags on each story: `resumo` or `artigo-completo`, plus temas from a fixed pt-BR list.
+Stories carry a 0–100 relevance score (shown as 0–10 in the book). The editorial desk is selected from the generated summary, across publishers and configured feed categories. One story appears in one desk, ranked by relevance, with up to five controlled topic tags (including its primary desk) in the contents, section opener, topic index, and article page. If the writing model or classification fails, a bilingual text heuristic and the configured source category provide a fallback; unclassified stories go to General. Cached summaries can be classified without re-summarizing; previously built EPUBs are unchanged. `resumo` / `artigo-completo` remains a separate completeness tag.
 
 Stock Kindle has **no JavaScript**. The book uses internal links, covers, and reflowable HTML only. For a layout closer to e-ink than Apple Books, use [Kindle Previewer 3](https://www.amazon.com/gp/feature.html?docId=1003018611).
 

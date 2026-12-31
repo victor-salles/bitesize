@@ -22,11 +22,11 @@ from ai import AIClient, use_ai_client
 from ai_locale import epub_label, format_digest_timestamp
 from config import console, get_settings, submit_in_context, use_settings
 from edition_data import EditionMeta, topic_mention_counts
+from editorial_sections import classify_and_group
 from epub import generate_epub
 from feed import fetch_article_content, fetch_feed, filter_headline_only
 from safe_fetch import FetchError
 from gemini import OPTIONAL_AI_FIELDS, generate_global_cover, generate_section_cover, process_articles, spread_tied_scores
-from magazine_layers import article_rank_sort_key
 from paywall import log_summary, reset_stats
 from settings_store import Settings
 from tags import normalize_tags
@@ -281,15 +281,18 @@ def _build(config: EditionConfig) -> EditionResult:
         kept_flat, dropped_flat = filter_headline_only(processed_flat)
         _log_headline_drops(dropped_flat)
 
-        processed_sections = {cat: [] for cat in selected}
-        for art in kept_flat:
-            cat = art.get("category", "")
-            if cat in processed_sections:
-                processed_sections[cat].append(art)
-
-        # Highest relevance first within each section (Kindle spine + indexes follow this order).
-        for cat in processed_sections:
-            processed_sections[cat].sort(key=article_rank_sort_key)
+        # Create one editorial desk per story from its summary, across publication
+        # categories. The same grouping drives the cover, contents, EPUB spine and topics.
+        processed_sections, newly_classified = classify_and_group(kept_flat)
+        if config.article_cache is not None:
+            language = get_settings().ai_language
+            for art in newly_classified:
+                if art.get("url") and art.get("relevance_source") == "ai":
+                    # Add editorial data to the original cached result without
+                    # persisting edition-specific re-ranking or overwriting Jev tags.
+                    cached = config.article_cache.get(art, language)
+                    if cached and not cached.get("skip"):
+                        config.article_cache.put(art, language, {**cached, "editorial": art["editorial"]})
 
         total_filtered = total_raw - len(kept_flat)
         console.print(

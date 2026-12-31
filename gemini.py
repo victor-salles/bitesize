@@ -218,7 +218,7 @@ def spread_tied_scores(articles: list[dict]) -> list[dict]:
 
 
 # Optional AI fields on top of summary/relevance/tags; old cache rows may lack them.
-OPTIONAL_AI_FIELDS = ("short_title", "key_points")
+OPTIONAL_AI_FIELDS = ("short_title", "key_points", "editorial")
 KEY_POINTS = 3
 # Put on its own line after a long article's title so the model knows to write key points.
 LONG_ARTICLE_MARK = "(LONG ARTICLE)"
