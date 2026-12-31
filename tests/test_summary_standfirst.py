@@ -47,6 +47,8 @@ def test_writing_paths_share_headline_aware_rule(monkeypatch, jev):
         results = gemini.process_articles(articles)
     instruction, data = calls[0]
     assert gemini.SUMMARY_RULE in instruction
+    assert "More information" in instruction
+    assert "Do NOT summarize the story" in instruction
     assert "Start directly with the most useful NEW fact" in instruction
     assert "at most two" in instruction
     assert 'Return summary=""' in instruction
@@ -103,3 +105,43 @@ def test_pipeline_keeps_new_detail_in_epub_contents_section_and_article(tmp_path
             page = book.read(path).decode()
             assert f'class="{css}">{DETAIL}</p>' in page
             assert f'class="{css}">{TITLE}' not in page
+
+@pytest.mark.parametrize("locale,label", [("pt-BR", "Mais informações"), ("en", "More information")])
+def test_all_toc_and_article_rows_show_same_complement_when_available(tmp_path, monkeypatch, locale, label):
+    import xml.etree.ElementTree as ET
+    titles = ["Central bank holds rates", "Council changes timetable", "No new facts"]
+    details = [DETAIL, "The new timetable takes effect in April.", ""]
+    def feed(name, url):
+        return [story(title=t, content=(d + " Other reporting. " * 10) if d else "",
+                      published="") | {"url": f"https://example.com/{i}"} for i,(t,d) in enumerate(zip(titles,details))]
+    monkeypatch.setattr(pipeline, "fetch_feed", feed)
+    bodies = [(d or titles[i] + ".") + " " + ("Article reporting provides context. " * 100) for i,d in enumerate(details)]
+    monkeypatch.setattr(pipeline, "fetch_article_content", lambda url: bodies[int(url[-1])])
+    class Writer:
+        def available(self): return True
+        def call(self, instruction, data, label=""):
+            if label == "editorial-tags":
+                return json.dumps([{"id":i,"section":"economia","tags":["economia"]} for i in range(3)])
+            if label: return None
+            assert "More information" in instruction
+            return json.dumps([{"id":i,"skip":False,"summary":d,
+                    "relevance":90-i*20,"tipo":"artigo-completo","temas":["economia"]} for i,d in enumerate(details)])
+    result = build_edition(EditionConfig(
+        sources={"Economy":{"Wire":"https://example.com/rss"}},
+        output_dir=tmp_path, ai=Writer(), language=locale, now=datetime(2026,12,31)
+    ))
+    with ZipFile(result.epub_path) as book:
+        assert book.testzip() is None
+        root = ET.fromstring(book.read("EPUB/cover.xhtml"))
+        for row in root.findall(".//{*}td[@class='toc-main']"):
+            link = row.find(".//{*}a")
+            title = link.text
+            idx = titles.index(title)
+            dek = row.find("./{*}p[@class='toc-dek']")
+            assert (dek.text if dek is not None else "") == details[idx]
+            page = ET.fromstring(book.read("EPUB/" + link.attrib["href"]))
+            paragraph = page.find(".//{*}p[@class='summary-text']")
+            assert (paragraph.text if paragraph is not None else "") == details[idx]
+            heading = page.find(".//{*}td[@class='summary-name']")
+            assert (heading.text if heading is not None else "") == (label if details[idx] else "")
+        assert len(root.findall(".//{*}td[@class='toc-main']")) == 3

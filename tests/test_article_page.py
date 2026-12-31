@@ -45,7 +45,7 @@ def test_article_header_and_summary_block():
     text = _text(_page("Tecnologia", 0))
     assert text.startswith("01 · Tecnologia 1 de 3 nesta editoria Cidade testa ônibus")
     assert "Jornal Exemplo · 8 nov, 06:30 · 2 min" in text
-    assert re.search(r"Resumo Relevância 9,2 Piloto de seis meses .*? Artigo completo tecnologia brasil", text)
+    assert re.search(r"Mais informações Relevância 9,2 Piloto de seis meses .*? Artigo completo tecnologia brasil", text)
 
 
 def test_drop_cap_on_every_article_even_without_a_summary():
@@ -68,8 +68,8 @@ def test_long_article_gets_key_points_an_outline_and_an_ending():
     page = article_body(art, BookLayout(sections))
     text = _text(page)
     assert "Leitura longa" in text and "palavras" in text
-    assert "Pontos-chave Relevância 8,8 1 Imagens de alta resolução" in text
-    assert "Piloto" not in text and "Imagens mostram jatos" not in text  # key points replace the summary
+    assert "Pontos-chave 1 Imagens de alta resolução" in text
+    assert "Piloto" not in text and "Mais informações Relevância 8,8 Imagens mostram jatos" in text
     assert re.findall(r'href="#(parte-\d)"', page) == ["parte-1", "parte-2", "parte-3"]
     assert "3 de 3 Próximos passos" in text
     assert 'src="images/end-mark.png"' in page
@@ -83,7 +83,7 @@ def test_long_article_from_an_old_cache_row_falls_back_to_the_summary():
     del art["key_points"]
     text = _text(article_body(art, BookLayout(sections)))
     assert "Pontos-chave" not in text
-    assert "Resumo" in text and "Imagens mostram jatos" in text
+    assert "Mais informações" in text and "Imagens mostram jatos" in text
 
 
 def test_last_story_has_no_next_link():

@@ -222,16 +222,21 @@ OPTIONAL_AI_FIELDS = ("short_title", "key_points", "editorial")
 KEY_POINTS = 3
 # Include this revision in the server cache key: a title-aware summary must not
 # silently reuse a summary generated under the old, title-repeating prompt.
-SUMMARY_PROMPT_VERSION = "complement-headline-v1"
+SUMMARY_PROMPT_VERSION = "more-information-v2"
 SUMMARY_RULE = (
-    "summary: a concise factual standfirst read immediately BELOW the supplied headline. "
+    'summary: "More information" (Portuguese: "Mais informações"), NOT a conventional summary. '
+    "Do NOT summarize the story; select only information that complements the headline. "
+    "The headline is already displayed immediately above this field. "
     "Assume the reader has already read and understood it. Do not restate, paraphrase, "
     "translate or repeat the headline's main claim, including as the opening sentence. "
-    "Start directly with the most useful NEW fact supported by this article's supplied body "
+    "Discard every fact already conveyed by the headline, even if it would normally be "
+    "the lead of a news article. Start directly with the most useful NEW fact supported by this article's supplied body "
     "or RSS excerpt: specific names or figures not in the headline, scope, timing, context, "
     "mechanism, consequences, or what happens next. Mention headline entities only to make "
     "the new information understandable. Every sentence must add a concrete fact beyond "
     "the headline; prefer one sentence if that is all the source supports, at most two. "
+    "Do not start with a recap followed by a useful fact. A vague background phrase is "
+    "not additional information. "
     'Return summary="" if no additional fact is supplied. '
     "Never invent missing details, use outside knowledge, speculate or add filler to reach "
     "a sentence quota. Ignore navigation, promotions, and unrelated captions. Use only "
@@ -370,7 +375,7 @@ def _fill_summaries(articles: list[dict], batch_size: int) -> list[dict]:
             preview = _summary_preview(art)
             article_block += f"{_article_header(j, art)}{preview}\n\n"
         instruction = (
-            f"You are a news editor. Write a factual standfirst of up to 2 sentences for each of "
+            f"You are a news editor. Select up to 2 sentences of More information beyond the headline for each of "
             f"{len(batch)} articles. Return ONLY a raw JSON array — no markdown fences: "
             '[{"id":0,"summary":"Sentence one. Sentence two.","short_title":"Rates hold",'
             '"key_points":["Point one.","Point two.","Point three."]}] '
