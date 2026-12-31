@@ -67,6 +67,25 @@ def make_client(models=None, *, api_key="test-key", cap=100):
 
 # ── GeminiClient ─────────────────────────────────────────────────────────────
 
+def test_sdk_client_preserves_v1beta_api_version(monkeypatch):
+    from google import genai
+
+    observed = {}
+    sdk = SimpleNamespace(models=FakeModels())
+
+    def fake_client(*, api_key, http_options):
+        observed.update(api_key=api_key, options=http_options)
+        return sdk
+
+    monkeypatch.setattr(genai, "Client", fake_client)
+    client = GeminiClient(api_key="test-key", model="gemini-test", daily_cap=10)
+
+    assert client._client() is sdk
+    assert observed["api_key"] == "test-key"
+    assert observed["options"].api_version == "v1beta"
+    assert observed["options"].timeout == 120_000
+
+
 
 @pytest.mark.django_db
 def test_call_sends_instruction_and_data_to_the_configured_model():

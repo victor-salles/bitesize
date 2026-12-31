@@ -69,7 +69,11 @@ class GeminiClient:
             from google import genai
             from google.genai import types
 
-            self._sdk = genai.Client(api_key=self._api_key, http_options=types.HttpOptions(timeout=TIMEOUT_MS))
+            # SDK 3.x defaults to v1; preserve the previously used v1beta endpoint.
+            self._sdk = genai.Client(
+                api_key=self._api_key,
+                http_options=types.HttpOptions(timeout=TIMEOUT_MS, api_version="v1beta"),
+            )
         return self._sdk
 
     def _requests_today(self) -> int:
