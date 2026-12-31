@@ -14,6 +14,7 @@ The morning pipeline is in daily use: RSS → full text → AI filter/summarize/
 - **Gmail and Calendar sections** are wired in `main.py` and off by default. Enable them in the dashboard; the daily `--all` run will pick them up.
 - **macOS LaunchAgent** at 06:50 (`scripts/install-daily-launchd.sh`).
 - **pt-BR tags** on each story: `resumo` vs `artigo-completo`, plus temas from a fixed list. Heuristics run when the AI is down.
+- **Editorial desks:** summary-only AI classification after summarization, one primary newspaper section, controlled cross-reference tags and source metadata. All EPUB indexes and pages share the same grouping. Cached classifications are versioned; offline fallback uses bilingual keywords and source category.
 - **Scoring:** fallback stays below 70; cover and section leads prefer AI scores over length stand-ins; clustered AI batches get one listwise re-rank.
 - **Open-source hygiene:** MIT license, `SECURITY.md`, pytest + coverage + pip-audit + gitleaks CI, Dependabot, GitHub issue templates.
 

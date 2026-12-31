@@ -1,6 +1,39 @@
 # Issues
 
-Open problems seen in the running app. There is no GitHub issue tracker yet. Close an item here when it is no longer true.
+Open problems seen in the running app. Active work is tracked in [GitHub Issues](https://github.com/victor-salles/bitesize/issues). Close an item here when it is no longer true.
+
+## AI summaries restate the news headline
+
+Tracked as [#121](https://github.com/victor-salles/bitesize/issues/121).
+
+**Reported:** 31 December 2026, Thursday edition. The reader reported repetitive descriptions
+under the headlines “Lula anuncia mais 21 nomes para compor ministério. Veja lista completa”
+and “ônibus cair de penhasco e deixa ao menos 23 mortos na Turquia”. Both examples were subsequently confirmed in the original delivered edition. The two
+most recent editions were audited privately (333 articles, 256 visible standfirsts).
+
+**Expected:** A standfirst complements the headline, starting with the most useful additional
+source-supported detail (specific names, scope, chronology, context, or next steps). A single
+sentence is sufficient; if the article or RSS snippet gives no additional information,
+omit the summary rather than inventing facts or padding it.
+
+**Actual:** Both writing paths in `gemini.py` previously required exactly two factual sentences,
+without telling the model that the headline is already visible. They also provided the headline
+a second time as the body when content retrieval failed. The EPUB cover uses the first
+summary sentence, and the contents/section pages display the whole summary alongside the
+headline, so a generic lead repeated information across the edition. Cached AI outputs
+could survive a prompt revision.
+
+**Implementation prepared:** Share a headline-complementing rule across the Jev and non-Jev writing paths,
+remove title-only source fallback, suppress literal headline echoes without discarding real
+following details, and version cached article inputs (including the headline) so recurring
+articles are refreshed lazily. Existing EPUBs are unchanged.
+
+**Acceptance / still open:** A diagnostic, same-input real-model test improved 5 of 7 source-bearing
+openings with both candidates versus 0 of 7 for the old prompt; both correctly abstained
+on a source-less control. A separately reviewed one-off copy of the Dec 31 edition was sent
+to the original reader without altering the original edition. In the first live edition
+after deployment, compare opening novelty and factual grounding; the small pilot is not
+a production quality guarantee. See [the audit and A/B evaluation](docs/research/2026-12-31-summary-audit.md).
 
 ## Section covers are generated but no longer shown
 

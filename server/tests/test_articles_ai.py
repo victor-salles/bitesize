@@ -67,6 +67,25 @@ def make_client(models=None, *, api_key="test-key", cap=100):
 
 # ── GeminiClient ─────────────────────────────────────────────────────────────
 
+def test_sdk_client_preserves_v1beta_api_version(monkeypatch):
+    from google import genai
+
+    observed = {}
+    sdk = SimpleNamespace(models=FakeModels())
+
+    def fake_client(*, api_key, http_options):
+        observed.update(api_key=api_key, options=http_options)
+        return sdk
+
+    monkeypatch.setattr(genai, "Client", fake_client)
+    client = GeminiClient(api_key="test-key", model="gemini-test", daily_cap=10)
+
+    assert client._client() is sdk
+    assert observed["api_key"] == "test-key"
+    assert observed["options"].api_version == "v1beta"
+    assert observed["options"].timeout == 120_000
+
+
 
 @pytest.mark.django_db
 def test_call_sends_instruction_and_data_to_the_configured_model():
@@ -267,3 +286,36 @@ def test_cache_stores_an_empty_summary_when_the_ai_returns_none():
     cache.put(ART, "en", {**RESULT, "summary": None, "temas": None})
 
     assert cache.get(ART, "en") == {**RESULT, "summary": "", "temas": [], "skip": False}
+
+
+@pytest.mark.django_db
+def test_cache_refreshes_after_summary_prompt_revision_or_headline_change():
+    import hashlib
+
+    cache = DatabaseArticleCache()
+    cache.put(ART, "en", RESULT)
+    assert cache.get(ART, "en") is not None
+    assert cache.get({**ART, "title": "Rates hold pending review"}, "en") is None
+
+    # A legacy row hashed only the article body. It must no longer bypass the
+    # new prompt, but can be updated in place when the story next recurs.
+    Article.objects.filter(url=ART["url"]).update(
+        text_hash=hashlib.sha256(BODY.encode("utf-8")).hexdigest(),
+    )
+    assert cache.get(ART, "en") is None
+    cache.put(ART, "en", {**RESULT, "summary": "The next meeting is March."})
+    assert cache.get(ART, "en")["summary"] == "The next meeting is March."
+    assert Article.objects.filter(url=ART["url"]).count() == 1
+
+
+@pytest.mark.django_db
+def test_prompt_revision_preserves_unchanged_legacy_ad_skip():
+    import hashlib
+
+    cache = DatabaseArticleCache()
+    cache.put(ART, "en", {"skip": True})
+    Article.objects.filter(url=ART["url"]).update(
+        text_hash=hashlib.sha256(BODY.encode("utf-8")).hexdigest(),
+    )
+    assert cache.get(ART, "en") == {"skip": True}
+    assert cache.get({**ART, "title": "Changed headline"}, "en") is None

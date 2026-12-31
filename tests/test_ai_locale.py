@@ -30,7 +30,7 @@ def test_epub_labels_portuguese(isolated_store, monkeypatch):
     store.set_setting("ai_language", "pt-BR")
     monkeypatch.setattr(config, "_settings", None)
 
-    assert epub_label("summary") == "Resumo"
+    assert epub_label("summary") == "Mais informações"
     assert ai_language_code() == "pt-BR"
 
 

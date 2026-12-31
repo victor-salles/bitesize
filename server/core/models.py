@@ -177,7 +177,7 @@ class Article(models.Model):
     title = models.CharField(max_length=500, blank=True)
     source = models.CharField(max_length=120, blank=True)
     text_length = models.PositiveIntegerField(default=0)
-    # sha256 of the fetched text, to tell when a cached summary is stale.
+    # sha256 of the headline, source text and prompt revision for cache freshness.
     text_hash = models.CharField(max_length=64, blank=True)
     summary = models.TextField(blank=True)
     score = models.FloatField(null=True, blank=True)
