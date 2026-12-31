@@ -8,9 +8,8 @@ Tracked as [#121](https://github.com/victor-salles/bitesize/issues/121).
 
 **Reported:** 31 December 2026, Thursday edition. The reader reported repetitive descriptions
 under the headlines “Lula anuncia mais 21 nomes para compor ministério. Veja lista completa”
-and “ônibus cair de penhasco e deixa ao menos 23 mortos na Turquia”. These are user-reported
-examples; exact generated summaries and the two preceding EPUBs were not available for
-independent review at triage time.
+and “ônibus cair de penhasco e deixa ao menos 23 mortos na Turquia”. Both examples were subsequently confirmed in the original delivered edition. The two
+most recent editions were audited privately (333 articles, 256 visible standfirsts).
 
 **Expected:** A standfirst complements the headline, starting with the most useful additional
 source-supported detail (specific names, scope, chronology, context, or next steps). A single
@@ -29,12 +28,12 @@ remove title-only source fallback, suppress literal headline echoes without disc
 following details, and version cached article inputs (including the headline) so recurring
 articles are refreshed lazily. Existing EPUBs are unchanged.
 
-**Acceptance / still open:** Review the last three real editions when accessible, marking each
-title/summary pair as repeating, mixed, or adding useful information. In the first live
-edition after deployment compare examples against the source text, verify the opening sentence
-adds a fact not already in the title, and ensure missing-source items do not invent details.
-Regression tests exercise both writing paths and the generated EPUB; mocked AI responses
-cannot verify actual model quality. See [the audit and A/B evaluation plan](docs/research/2026-12-31-summary-audit.md).
+**Acceptance / still open:** A diagnostic, same-input real-model test improved 5 of 7 source-bearing
+openings with both candidates versus 0 of 7 for the old prompt; both correctly abstained
+on a source-less control. A separately reviewed one-off copy of the Dec 31 edition was sent
+to the original reader without altering the original edition. In the first live edition
+after deployment, compare opening novelty and factual grounding; the small pilot is not
+a production quality guarantee. See [the audit and A/B evaluation](docs/research/2026-12-31-summary-audit.md).
 
 ## Section covers are generated but no longer shown
 

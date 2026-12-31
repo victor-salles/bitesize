@@ -51,6 +51,8 @@ def test_writing_paths_share_headline_aware_rule(monkeypatch, jev):
     assert "at most two" in instruction
     assert 'Return summary=""' in instruction
     assert "Never invent" in instruction
+    assert "unrelated captions" in instruction
+    assert "cut off in a preview" in instruction
     assert "No article body or additional RSS facts supplied" in data
     assert "ONLY A HEADLINE!" not in data
     assert "The next report is Tuesday." in data

@@ -9,8 +9,8 @@ The cover uses only its first sentence, so novelty must appear immediately.
 
 Reported reading examples in the 31 December 2026 edition include the Lula cabinet
 appointments headline and the bus crash headline in Turkey. These are reader
-observations, not independently observed title/summary pairs. The exact generated
-summaries and preceding editions still need an authenticated read-only audit.
+observations, subsequently confirmed in the original delivered EPUBs. The exact source
+materials were audited privately; the aggregate results are recorded below.
 
 ## Audit and controlled comparison
 
@@ -89,5 +89,13 @@ authorized reader and verify provider acceptance independently of Kindle receipt
 
 The unit tests exercise the actual pipeline with a mocked writing model; they
 establish the prompt wiring, exact headline guard, cache freshness and rendered
-output, not a real-model quality improvement. The controlled real-data comparison
-and post-deployment reading check remain separate acceptance steps.
+output, not a real-model quality improvement. The controlled real-data comparison was completed below; the post-deployment reading check
+remains a separate acceptance step.
+
+## Follow-up from the controlled pilot
+
+The delivered editions were checked privately. On the same eight frozen examples, both revised prompts led with a meaningful new fact on five of seven articles with source text (old-prompt rerun: zero of seven) and omitted the bodyless control. The sample was deliberately diagnostic, not a prevalence estimate or production quality guarantee. The longer procedural variant did not improve the count.
+
+The 450-character input preview can stop mid-name/date or be dominated by a photo caption and navigation before the first substantive paragraph. Add an explicit guard against guessing truncated facts and treating unrelated captions as source facts. Consider a separate, paragraph-aware summary preview cap rather than changing the shared truncation setting or issuing extra requests. The one-off longer-context revision also produced headlining echoes and required editorial review; it does not isolate the effect of the longer preview or justify a production cap change by itself. Compare the same inputs with cleaner and longer previews in a separate bounded test, monitoring request cost, locale, novelty, and factual accuracy.
+
+The reviewed one-off revised edition retained 168 identical article titles, bodies, links and ordering; 96 standfirsts were updated, 2 unsupported/duplicative source-less fillers removed, 50 unchanged and 20 originally absent. ZIP, XML, links, and article identity were verified; the revised copy was accepted by the existing delivery provider for the original reader only, without touching the original record. Device synchronization is unconfirmed. This personal correction used editorial review, not the production prompt alone.
