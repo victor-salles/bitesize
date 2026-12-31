@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Invites · BiteSIze{% endblock %}
+{% block content %}
+<h1>Invites</h1>
+<form method="post" action="{% url 'invites' %}">
+  {% csrf_token %}
+  {{ form }}
+  <button type="submit">Create invite</button>
+</form>
+
+<h2>Recent invites</h2>
+{% if invites %}
+<ul class="items">
+  {% for invite in invites %}
+  <li>
+    <span class="item-name">{{ invite.note|default:"No name" }}</span>
+    <span class="tag{% if invite.status == "pending" %} tag-strong{% endif %}">{{ invite.status }}</span>
+    <p class="item-detail">
+      Created {{ invite.created_at|date:"j M Y" }}
+      {% if invite.status == "pending" %}· expires {{ invite.expires_at|date:"j M Y" }}
+      {% elif invite.status == "used" and invite.used_by %}· used by {{ invite.used_by.username }}{% endif %}
+    </p>
+    {% if invite.status == "pending" %}
+      <code class="invite-link">{{ invite.link }}</code>
+      <div class="actions">
+        <form method="post" action="{% url 'revoke_invite' invite.pk %}">{% csrf_token %}<button type="submit">Revoke</button></form>
+      </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No invites yet.</p>
+{% endif %}
+{% endblock %}
