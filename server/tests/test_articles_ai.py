@@ -267,3 +267,36 @@ def test_cache_stores_an_empty_summary_when_the_ai_returns_none():
     cache.put(ART, "en", {**RESULT, "summary": None, "temas": None})
 
     assert cache.get(ART, "en") == {**RESULT, "summary": "", "temas": [], "skip": False}
+
+
+@pytest.mark.django_db
+def test_cache_refreshes_after_summary_prompt_revision_or_headline_change():
+    import hashlib
+
+    cache = DatabaseArticleCache()
+    cache.put(ART, "en", RESULT)
+    assert cache.get(ART, "en") is not None
+    assert cache.get({**ART, "title": "Rates hold pending review"}, "en") is None
+
+    # A legacy row hashed only the article body. It must no longer bypass the
+    # new prompt, but can be updated in place when the story next recurs.
+    Article.objects.filter(url=ART["url"]).update(
+        text_hash=hashlib.sha256(BODY.encode("utf-8")).hexdigest(),
+    )
+    assert cache.get(ART, "en") is None
+    cache.put(ART, "en", {**RESULT, "summary": "The next meeting is March."})
+    assert cache.get(ART, "en")["summary"] == "The next meeting is March."
+    assert Article.objects.filter(url=ART["url"]).count() == 1
+
+
+@pytest.mark.django_db
+def test_prompt_revision_preserves_unchanged_legacy_ad_skip():
+    import hashlib
+
+    cache = DatabaseArticleCache()
+    cache.put(ART, "en", {"skip": True})
+    Article.objects.filter(url=ART["url"]).update(
+        text_hash=hashlib.sha256(BODY.encode("utf-8")).hexdigest(),
+    )
+    assert cache.get(ART, "en") == {"skip": True}
+    assert cache.get({**ART, "title": "Changed headline"}, "en") is None
