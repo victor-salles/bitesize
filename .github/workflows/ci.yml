@@ -16,8 +16,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Install Pillow source build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential pkg-config libjpeg-dev zlib1g-dev libfreetype6-dev libraqm-dev
       - run: pip install -r requirements-dev.txt
+      - run: python -m scripts.check_pillow_source_pin
       - run: pytest -v --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=45
+      - name: Build production image with pinned native wheel
+        run: docker build --tag bitesize-source-pin-ci .
       - name: Check server migrations are up to date
         run: python server/manage.py makemigrations --check --dry-run
         env:
@@ -36,7 +41,16 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install pip-audit && pip-audit -r requirements.txt -r server/requirements.txt
+      - name: Install Pillow source build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential pkg-config libjpeg-dev zlib1g-dev libfreetype6-dev libraqm-dev
+      - name: Install audit tool and resolve runtime dependencies in one isolated environment
+        run: |
+          pip install pip-audit
+          python -m venv "$RUNNER_TEMP/bitesize-audit"
+          "$RUNNER_TEMP/bitesize-audit/bin/python" -m pip install -r requirements.txt -r server/requirements.txt
+          "$RUNNER_TEMP/bitesize-audit/bin/python" -m pip check
+      - name: Verify source provenance and audit the complete runtime environment using PyPI and OSV
+        run: '"$RUNNER_TEMP/bitesize-audit/bin/python" -m scripts.audit_dependencies'
 
   secrets:
     runs-on: ubuntu-latest
