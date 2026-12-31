@@ -74,6 +74,11 @@ def test_literal_echo_guard_is_conservative_and_preserves_new_fact():
     assert gemini._clean_summary(article, new) == new
 
 
+@pytest.mark.parametrize("placeholder", ["Mais informações", "Mais informações:", "More information.", "MAIS INFORMACOES", "Additional information"])
+def test_label_only_response_is_not_content(placeholder):
+    assert gemini._clean_summary(story(), placeholder) == ""
+
+
 def test_pipeline_keeps_new_detail_in_epub_contents_section_and_article(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "fetch_feed", lambda name, url: [story()])
     monkeypatch.setattr(pipeline, "fetch_article_content", lambda url: BODY)

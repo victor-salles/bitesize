@@ -222,7 +222,7 @@ OPTIONAL_AI_FIELDS = ("short_title", "key_points", "editorial")
 KEY_POINTS = 3
 # Include this revision in the server cache key: a title-aware summary must not
 # silently reuse a summary generated under the old, title-repeating prompt.
-SUMMARY_PROMPT_VERSION = "more-information-v2"
+SUMMARY_PROMPT_VERSION = "more-information-v3"
 SUMMARY_RULE = (
     'summary: "More information" (Portuguese: "Mais informações"), NOT a conventional summary. '
     "Do NOT summarize the story; select only information that complements the headline. "
@@ -237,7 +237,7 @@ SUMMARY_RULE = (
     "the headline; prefer one sentence if that is all the source supports, at most two. "
     "Do not start with a recap followed by a useful fact. A vague background phrase is "
     "not additional information. "
-    'Return summary="" if no additional fact is supplied. '
+    'Return summary="" if no additional fact is supplied; never output the field label as content. '
     "Never invent missing details, use outside knowledge, speculate or add filler to reach "
     "a sentence quota. Ignore navigation, promotions, and unrelated captions. Use only "
     "complete claims; never infer a name, date, or fact cut off in a preview. Omit any "
@@ -302,6 +302,9 @@ def _clean_summary(art: dict, summary: object) -> str:
         if len(sentences) != 2 or _words(sentences[0]) != title_words:
             break
         summary = sentences[1].strip()
+    if _words(summary) in (["mais", "informações"], ["mais", "informacoes"],
+                           ["more", "information"], ["additional", "information"]):
+        return ""
     return summary
 
 
