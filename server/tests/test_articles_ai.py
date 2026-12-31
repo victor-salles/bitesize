@@ -152,6 +152,17 @@ def test_cache_miss_then_hit():
 
 
 @pytest.mark.django_db
+def test_cache_keeps_the_optional_ai_fields_and_reads_rows_without_them():
+    cache = DatabaseArticleCache()
+    cache.put(ART, "en", {**RESULT, "short_title": "Rates hold"})
+    assert cache.get(ART, "en") == {**RESULT, "short_title": "Rates hold", "skip": False}
+
+    # A row written before short titles existed, shared by every user: no field, no error.
+    Article.objects.filter(url=ART["url"]).update(tags={"tipo": "artigo-completo", "temas": ["economia"]})
+    assert cache.get(ART, "en") == {**RESULT, "skip": False}
+
+
+@pytest.mark.django_db
 def test_cache_is_invalidated_when_the_text_changes():
     cache = DatabaseArticleCache()
     cache.put(ART, "en", RESULT)
@@ -245,3 +256,14 @@ def test_factories_give_the_configured_client_and_the_database_cache(settings):
 
     assert isinstance(client, GeminiClient) and client.model == "gemini-other"
     assert isinstance(get_article_cache(), DatabaseArticleCache)
+
+
+@pytest.mark.django_db
+def test_cache_stores_an_empty_summary_when_the_ai_returns_none():
+    # Seen in production on 2026-11-23: the AI scored an article but sent
+    # "summary": null, and the NOT NULL column failed the whole edition.
+    cache = DatabaseArticleCache()
+
+    cache.put(ART, "en", {**RESULT, "summary": None, "temas": None})
+
+    assert cache.get(ART, "en") == {**RESULT, "summary": "", "temas": [], "skip": False}

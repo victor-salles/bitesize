@@ -21,9 +21,11 @@ from rich.progress import BarColumn, Progress, SpinnerColumn, TaskProgressColumn
 from ai import AIClient, use_ai_client
 from ai_locale import epub_label, format_digest_timestamp
 from config import console, get_settings, submit_in_context, use_settings
+from edition_data import EditionMeta, topic_mention_counts
 from epub import generate_epub
 from feed import fetch_article_content, fetch_feed, filter_headline_only
-from gemini import generate_global_cover, generate_section_cover, process_articles, spread_tied_scores
+from safe_fetch import FetchError
+from gemini import OPTIONAL_AI_FIELDS, generate_global_cover, generate_section_cover, process_articles, spread_tied_scores
 from magazine_layers import article_rank_sort_key
 from paywall import log_summary, reset_stats
 from settings_store import Settings
@@ -43,8 +45,10 @@ class ArticleCache(Protocol):
     """Per-article AI output (summary, score, tags) kept across editions.
 
     A result is {"skip": True} for an ad the AI dropped, otherwise
-    {"summary", "relevance", "tipo", "temas"}. get() returns None on a miss
-    or when the cached copy is stale.
+    {"summary", "relevance", "tipo", "temas"} plus any of
+    gemini.OPTIONAL_AI_FIELDS the AI wrote (rows from before a field existed
+    lack it; pages fall back). get() returns None on a miss or when the
+    cached copy is stale.
     """
 
     def get(self, art: dict, language: str) -> Optional[dict]: ...
@@ -61,12 +65,18 @@ class EditionConfig:
     # Overrides for the matching Settings fields when set.
     language: Optional[str] = None
     max_articles_per_feed: Optional[int] = None
+    cover_style: Optional[str] = None
     # None routes AI calls by settings.ai_backend.
     ai: Optional[AIClient] = None
     # None runs AI on every article; the server shares one cache across users.
     article_cache: Optional[ArticleCache] = None
     extra_sections: list[ExtraSection] = field(default_factory=list)
     now: Optional[datetime] = None
+    # The reader's Nth edition, shown as "Edição N"; None hides it.
+    edition_number: Optional[int] = None
+    # Topic mention counts of the reader's previous edition, for the "vs. ontem"
+    # trend on the topics page; None hides the trend.
+    previous_topic_counts: Optional[dict[str, int]] = None
 
     def effective_settings(self) -> Settings:
         overrides = {}
@@ -74,6 +84,8 @@ class EditionConfig:
             overrides["ai_language"] = self.language
         if self.max_articles_per_feed is not None:
             overrides["max_articles_per_feed"] = self.max_articles_per_feed
+        if self.cover_style is not None:
+            overrides["cover_style"] = self.cover_style
         return dataclasses.replace(self.settings, **overrides)
 
 
@@ -87,6 +99,17 @@ class EditionResult:
     filtered_count: int = 0
     article_count: int = 0
     section_counts: dict[str, int] = field(default_factory=dict)
+    # {tema: mentions}: an article with two temas counts in both.
+    topic_counts: dict[str, int] = field(default_factory=dict)
+
+
+def _log_blocked(blocked: list[dict]) -> None:
+    console.print(
+        f"  [yellow]✗  skipped {len(blocked)} article(s) on a private or "
+        f"non-web address:[/yellow]"
+    )
+    for art in blocked:
+        console.print(f"    [dim]· {art['source']}: {art['url']}[/dim]")
 
 
 def _log_headline_drops(dropped: list[dict]) -> None:
@@ -116,6 +139,7 @@ def _process_articles(articles: list[dict], cache: Optional[ArticleCache]) -> li
         elif not cached.get("skip"):
             hit = {**art, "summary": cached.get("summary", ""), "relevance": cached["relevance"],
                    "relevance_source": "ai"}
+            hit.update({key: cached[key] for key in OPTIONAL_AI_FIELDS if cached.get(key)})
             hits.append(normalize_tags(hit, cached))
 
     processed = process_articles(misses) if misses else []
@@ -133,6 +157,7 @@ def _process_articles(articles: list[dict], cache: Optional[ArticleCache]) -> li
                 "relevance": out["relevance"],
                 "tipo": out.get("tipo"),
                 "temas": out.get("temas", []),
+                **{key: out[key] for key in OPTIONAL_AI_FIELDS if out.get(key)},
             })
 
     if hits:
@@ -206,15 +231,30 @@ def _build(config: EditionConfig) -> EditionResult:
                     for art in flat_for_content
                 }
                 fetched = 0
+                blocked: list[dict] = []
                 for fut in as_completed(future_to_art):
                     art = future_to_art[fut]
-                    content = fut.result()
+                    try:
+                        content = fut.result()
+                    except FetchError as exc:
+                        if not exc.blocked:
+                            raise
+                        blocked.append(art)
+                        prog.advance(task)
+                        continue
                     if content:
                         if not art.get("rss_snippet"):
                             art["rss_snippet"] = art.get("content", "")
                         art["content"] = content
                         fetched += 1
                     prog.advance(task)
+
+        if blocked:
+            _log_blocked(blocked)
+            blocked_ids = {id(art) for art in blocked}
+            for cat in raw_sections:
+                raw_sections[cat] = [art for art in raw_sections[cat] if id(art) not in blocked_ids]
+            total_raw -= len(blocked)
 
         console.print(
             f"[green]✓[/green]  Full content retrieved for "
@@ -306,7 +346,15 @@ def _build(config: EditionConfig) -> EditionResult:
     out_path = Path(config.output_dir) / filename
 
     with console.status("[cyan]Generating EPUB…[/cyan]"):
-        generate_epub(processed_sections, section_covers, global_cover, out_path)
+        generate_epub(
+            processed_sections, section_covers, global_cover, out_path,
+            meta=EditionMeta(
+                now=now,
+                edition_number=config.edition_number,
+                previous_topic_counts=config.previous_topic_counts,
+                cover_style=get_settings().cover_style,
+            ),
+        )
 
     total_final = sum(len(v) for v in processed_sections.values())
     console.print(f"\n[bold green]✅  Done![/bold green]  {total_final} articles saved.")
@@ -315,4 +363,5 @@ def _build(config: EditionConfig) -> EditionResult:
     result.epub_path = out_path
     result.article_count = total_final
     result.section_counts = {cat: len(arts) for cat, arts in processed_sections.items()}
+    result.topic_counts = topic_mention_counts(processed_sections)
     return result

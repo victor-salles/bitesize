@@ -79,6 +79,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.tabs",
             ],
         },
     },
@@ -100,6 +101,11 @@ DATABASES = {
         },
     }
 }
+
+# Daily copies of the SQLite file (`manage.py backup_database`, run from app.json
+# cron). They sit next to the database by default, so they share its Dokku mount.
+BACKUP_DIR = Path(os.environ.get("DJANGO_BACKUP_DIR") or Path(DATABASES["default"]["NAME"]).parent / "backups")
+BACKUP_KEEP = env_int("DJANGO_BACKUP_KEEP", default=14)
 
 # Login lockout counters (accounts.throttle) must be shared by every gunicorn
 # worker, so the cache lives in the SQLite database rather than in process
@@ -209,3 +215,7 @@ SERVER_EMAIL = os.environ.get("DJANGO_SERVER_EMAIL") or "root@localhost"
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 GEMINI_DAILY_REQUEST_CAP = env_int("GEMINI_DAILY_REQUEST_CAP", default=200)
+
+# Editions are emailed to each reader's Kindle through Resend. Empty key: deliveries fail with that reason.
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+DELIVERY_FROM_EMAIL = os.environ.get("DELIVERY_FROM_EMAIL") or "BiteSIze <bitesize@victorsalles.com>"

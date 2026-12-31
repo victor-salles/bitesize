@@ -58,6 +58,14 @@ class EditionError(Exception):
     """An edition that cannot be built, with a message for the user and the admin."""
 
 
+NO_SOURCES_MESSAGE = "Add at least one active source before requesting an edition."
+
+
+def has_active_sources(user) -> bool:
+    """An edition is built from the reader's active sources, so without one it can only fail."""
+    return Source.objects.active().filter(user=user).exists()
+
+
 def enqueue_edition(user, edition_date: date) -> Edition:
     """Queue `user`'s edition for `edition_date`.
 
@@ -217,7 +225,7 @@ def build_claimed_edition(edition: Edition) -> str:
     edition.finished_at = timezone.now()
     edition.save(update_fields=["status", "finished_at"])
 
-    # Hook point for delivery (#66): the EPUB is at edition.epub_path.
+    # Delivery (#66) receives this and queues its own task (editions.delivery).
     for receiver, response in edition_built.send_robust(sender=Edition, edition=edition):
         if isinstance(response, Exception):
             logger.error("edition_built receiver %r failed for edition %s", receiver, edition.pk, exc_info=response)
@@ -231,6 +239,8 @@ def edition_config(edition: Edition):
     from pipeline import EditionConfig
 
     profile = edition.user.profile
+    earlier = edition.earlier_built()
+    previous = earlier.only("topic_counts").first()
     return EditionConfig(
         sources=Source.objects.edition_sources(edition.user),
         output_dir=edition_dir(edition),
@@ -238,6 +248,9 @@ def edition_config(edition: Edition):
         now=timezone.localtime(timezone.now(), ZoneInfo(profile.timezone)),
         ai=get_server_ai_client(),
         article_cache=get_article_cache(),
+        edition_number=earlier.count() + 1,
+        # Empty for an edition built before topic counts were stored: no trend beats a wrong one.
+        previous_topic_counts=(previous.topic_counts or None) if previous else None,
     )
 
 

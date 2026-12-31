@@ -1,4 +1,5 @@
 import json
+import socket
 from datetime import datetime
 
 import pytest
@@ -49,6 +50,7 @@ class FakeAI:
                     "skip": "Sneaker" in line,
                     "summary": "The bank held rates. Markets were calm.",
                     "relevance": 80 - i,
+                    "temas": ["economia"],
                 })
             return json.dumps(rows)
         return None
@@ -109,9 +111,57 @@ def test_build_edition_from_in_memory_inputs(tmp_path, monkeypatch, no_global_co
     assert any(l.startswith("section-cover:Economy") for l in ai.labels)
     assert (tmp_path / "out" / "logs" / "paywall-stats.log").exists()
 
+    assert result.topic_counts == {"economia": 1}
+
     book = epub.read_epub(str(result.epub_path))
     assert book.get_metadata("DC", "language")[0][0].startswith("en")
+    assert "November 13, 2026" in book.get_metadata("DC", "title")[0][0]  # config.now, not the clock
     assert config._settings is None  # never loaded the global settings
+
+
+def test_build_edition_passes_the_edition_history_to_the_epub(tmp_path, monkeypatch, no_global_config):
+    monkeypatch.setattr(feed, "_download_url", lambda url, quiet=False: RSS)
+    monkeypatch.setattr(pipeline, "fetch_article_content", lambda url: BODY)
+    seen = []
+    monkeypatch.setattr(pipeline, "generate_epub", lambda *args, meta: seen.append(meta))
+
+    build_edition(
+        EditionConfig(
+            sources={"Economy": {"Wire": "https://feeds.example.com/rss"}},
+            output_dir=tmp_path,
+            settings=Settings(ai_backend="does-not-exist"),
+            ai=FakeAI(),
+            now=datetime(2026, 11, 13, 7, 0),
+            edition_number=12,
+            previous_topic_counts={"economia": 3},
+        )
+    )
+
+    (meta,) = seen
+    assert meta.now == datetime(2026, 11, 13, 7, 0)
+    assert meta.edition_number == 12
+    assert meta.previous_topic_counts == {"economia": 3}
+    assert meta.cover_style == "numero"  # cover B is the default
+
+
+def test_cover_style_comes_from_settings_unless_the_config_overrides_it(tmp_path, monkeypatch, no_global_config):
+    monkeypatch.setattr(feed, "_download_url", lambda url, quiet=False: RSS)
+    monkeypatch.setattr(pipeline, "fetch_article_content", lambda url: BODY)
+    seen = []
+    monkeypatch.setattr(pipeline, "generate_epub", lambda *args, meta: seen.append(meta.cover_style))
+
+    for override in (None, "jornal-invert"):
+        build_edition(
+            EditionConfig(
+                sources={"Economy": {"Wire": "https://feeds.example.com/rss"}},
+                output_dir=tmp_path,
+                settings=Settings(ai_backend="does-not-exist", cover_style="jornal"),
+                ai=FakeAI(),
+                cover_style=override,
+            )
+        )
+
+    assert seen == ["jornal", "jornal-invert"]
 
 
 def test_build_edition_without_readable_articles_writes_nothing(
@@ -210,3 +260,99 @@ def test_article_cache_does_not_store_fallback_results(tmp_path, monkeypatch, no
 
     assert cache.rows == {}
     assert result.kept_count == 3  # no-summary edition keeps everything
+
+
+# ── Internal addresses ───────────────────────────────────────────────────────
+
+INTERNAL_RSS = b"""<?xml version="1.0"?>
+<rss version="2.0"><channel><title>T</title>
+<item><title>Rates hold steady</title><link>https://example.com/a</link>
+<description>Short snippet.</description></item>
+<item><title>Cloud metadata</title><link>http://metadata.internal/latest/</link>
+<description>Looks like news.</description></item>
+</channel></rss>"""
+
+ARTICLE_HTML = (
+    "<html><head><title>Rates hold steady</title></head><body><article><h1>Rates hold steady</h1>"
+    + "".join(f"<p>{BODY}</p>" for _ in range(3))
+    + "</article></body></html>"
+).encode()
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.status_code = 200
+        self.headers = {}
+        self.body = body
+
+    def iter_content(self, chunk_size=1):
+        yield self.body
+
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def fake_network(monkeypatch):
+    """Serve the feed and the public article through safe_fetch; record every URL opened."""
+    import safe_fetch
+
+    pages = {"https://feeds.example.com/rss": INTERNAL_RSS, "https://example.com/a": ARTICLE_HTML}
+    ips = {"metadata.internal": "169.254.169.254"}
+    opened = []
+
+    def fake_getaddrinfo(host, port, *args, **kwargs):
+        ip = ips.get(host, "93.184.215.14")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+
+    def fake_open(_session, target, **kwargs):
+        opened.append(target.url)
+        return FakeResponse(pages.get(target.url, b""))
+
+    monkeypatch.setattr(safe_fetch.socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(safe_fetch, "_open", fake_open)
+    return opened
+
+
+def test_build_edition_skips_an_article_on_an_internal_address(tmp_path, fake_network, no_global_config):
+    result = build_edition(
+        EditionConfig(
+            sources={"Economy": {"Wire": "https://feeds.example.com/rss"}},
+            output_dir=tmp_path,
+            settings=Settings(ai_backend="does-not-exist"),
+            language="en",
+            ai=FakeAI(),
+            now=datetime(2026, 11, 13, 7, 0),
+        )
+    )
+
+    assert not any("metadata.internal" in url for url in fake_network)
+    assert result.epub_path is not None and result.epub_path.exists()
+    assert (result.raw_count, result.full_text_count, result.article_count) == (1, 1, 1)
+    book = epub.read_epub(str(result.epub_path))
+    pages = b"".join(item.get_content() for item in book.get_items())
+    assert b"Rates hold steady" in pages
+    assert b"Cloud metadata" not in pages
+
+
+def test_article_cache_carries_the_short_title_and_tolerates_rows_without_it(monkeypatch):
+    cache = MemoryCache()
+    cache.rows[("https://example.com/old", "en")] = {
+        "summary": "Old row.", "relevance": 50, "tipo": "resumo", "temas": [],
+    }
+    fresh = {"url": "https://example.com/new", "title": "New story", "content": BODY}
+
+    def fake_process(articles):
+        return [{**art, "summary": "S.", "relevance": 70, "relevance_source": "ai", "tipo": "resumo",
+                 "temas": [], "short_title": "New"} for art in articles]
+
+    monkeypatch.setattr(pipeline, "process_articles", fake_process)
+    with config.use_settings(Settings(ai_language="en")):
+        out = pipeline._process_articles(
+            [{"url": "https://example.com/old", "title": "Old story", "content": BODY}, fresh], cache
+        )
+
+    by_url = {art["url"]: art for art in out}
+    assert "short_title" not in by_url["https://example.com/old"]
+    assert by_url["https://example.com/new"]["short_title"] == "New"
+    assert cache.rows[("https://example.com/new", "en")]["short_title"] == "New"
