@@ -122,19 +122,28 @@ def _topic_line(art: dict) -> str:
     return f'<p class="toc-topics">{escape(labels)}</p>' if labels else ""
 
 
+def more_information(art: dict) -> str:
+    """The same headline-complementing information in all reading surfaces."""
+    value = art.get("summary")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def more_information_paragraph(art: dict, css_class: str) -> str:
+    value = more_information(art)
+    return f'<p class="{css_class}">{escape(value)}</p>' if value else ""
+
+
 def _lead_entry(art: dict, category: str, layout: BookLayout) -> str:
     place = layout.place(art)
     kicker = " · ".join(p for p in (epub_label("lead_story"), category, (art.get("source") or "").strip()) if p)
     meta = " · ".join(p for p in (relevance_label(art), minutes(art), tipo_text(art)) if p)
-    dek = (art.get("summary") or "").strip()
-    dek_html = f'<p class="toc-dek">{escape(dek)}</p>' if dek else ""
     return (
         '<table class="toc-row toc-lead"><tr>'
         f'<td class="toc-num toc-num-lead">{place.label}</td>'
         '<td class="toc-main">'
         f'<p class="kicker">{escape(kicker)}</p>'
         f'<p class="toc-lead-title"><a href="{place.href}">{escape(art.get("title", ""))}</a></p>'
-        f"{dek_html}"
+        f'{more_information_paragraph(art, "toc-dek")}'
         f"{_topic_line(art)}"
         f'<p class="toc-meta">{score_img(art)} {escape(meta)}</p>'
         "</td></tr></table>"
@@ -151,6 +160,7 @@ def _entry(art: dict, layout: BookLayout) -> str:
         f'<td class="toc-num">{place.label}</td>'
         '<td class="toc-main">'
         f'<p class="toc-title"><a href="{place.href}">{escape(art.get("title", ""))}</a></p>'
+        f'{more_information_paragraph(art, "toc-dek")}'
         f"{_topic_line(art)}"
         f'<p class="toc-meta">{escape(meta)}</p>'
         "</td>"
@@ -218,19 +228,17 @@ def section_body(category: str, layout: BookLayout) -> str:
     place = layout.place(lead)
     kicker = " · ".join(p for p in (place.label, epub_label("section_lead"), (lead.get("source") or "").strip()) if p)
     meta = " · ".join(p for p in (relevance_label(lead), minutes(lead), tipo_text(lead)) if p)
-    dek = (lead.get("summary") or "").strip()
     parts.append(
         '<div class="section-lead">'
         f'<p class="kicker">{escape(kicker)}</p>'
         f'<p class="section-lead-title"><a href="{place.href}">{escape(lead.get("title", ""))}</a></p>'
-        + (f'<p class="section-dek">{escape(dek)}</p>' if dek else "")
+        + more_information_paragraph(lead, "section-dek")
         + _topic_line(lead)
         + f'<p class="toc-meta">{score_img(lead)} {escape(meta)}</p>'
         "</div>"
     )
     for art in others:
         place = layout.place(art)
-        dek = (art.get("summary") or "").strip()
         relevance = f'{epub_label("relevance")} {relevance_label(art)}'
         meta = " · ".join(p for p in (relevance, minutes(art), tipo_text(art)) if p)
         parts.append(
@@ -239,7 +247,7 @@ def section_body(category: str, layout: BookLayout) -> str:
             '<td class="toc-main">'
             f'<p class="kicker">{escape((art.get("source") or "").strip())}</p>'
             f'<p class="section-title"><a href="{place.href}">{escape(art.get("title", ""))}</a></p>'
-            + (f'<p class="section-dek">{escape(dek)}</p>' if dek else "")
+            + more_information_paragraph(art, "section-dek")
             + _topic_line(art)
             + f'<p class="toc-meta">{escape(meta)}</p>'
             "</td></tr></table>"

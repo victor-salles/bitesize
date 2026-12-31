@@ -13,6 +13,8 @@ from epub_pages import (
     CONTENTS_FILE,
     BookLayout,
     minutes,
+    more_information,
+    more_information_paragraph,
     nav_bar,
     relevance_label,
     running_head,
@@ -77,28 +79,29 @@ def _key_points(art: dict) -> list[str]:
 
 
 def summary_block(art: dict) -> str:
-    """Resumo (or Pontos-chave on a long read) between a thick and a thin rule, with the tags."""
-    summary = (art.get("summary") or "").strip()
+    """More information plus separate key points for a long read, with the tags."""
+    summary = more_information(art)
     points = _key_points(art) if is_long(art) else []
     pills = _tag_pills(art)
     if not summary and not points:
         return f'<div class="summary-box">{pills}</div>' if pills else ""
 
-    label = epub_label("key_points") if points else epub_label("summary")
+    label = epub_label("summary") if summary else epub_label("key_points")
     head = (
         '<table class="summary-head"><tr>'
         f'<td class="summary-name">{escape(label)}</td>'
         f'<td class="summary-score">{score_img(art)} {escape(epub_label("relevance"))} {escape(relevance_label(art))}</td>'
         "</tr></table>"
     )
+    content = more_information_paragraph(art, "summary-text")
     if points:
+        if summary:
+            content += f'<p class="key-points-label">{escape(epub_label("key_points"))}</p>'
         rows = "".join(
             f'<tr><td class="point-num">{i}</td><td class="point-text">{escape(point)}</td></tr>'
             for i, point in enumerate(points, start=1)
         )
-        content = f'<table class="key-points">{rows}</table>'
-    else:
-        content = f'<p class="summary-text">{escape(summary)}</p>'
+        content += f'<table class="key-points">{rows}</table>'
     return f'<div class="summary-box">{head}{content}{pills}</div>'
 
 
@@ -159,7 +162,7 @@ def article_body(art: dict, layout: BookLayout) -> str:
     place = layout.place(art)
     long_read = is_long(art)
     content = (art.get("content") or "").strip()
-    summary = (art.get("summary") or "").strip()
+    summary = more_information(art)
     show_body = len(content) >= get_settings().min_body_chars or (content and not summary)
     blocks = article_blocks(content) if show_body else []
 
@@ -221,6 +224,7 @@ table.summary-head td {
   letter-spacing: 0.12em; text-transform: uppercase; padding: 0;
 }
 td.summary-score { text-align: right; color: #3d3d3d; }
+.key-points-label { font-size: 0.8em; font-weight: bold; margin: 0.8em 0 0.25em; }
 .summary-text { margin: 0.4em 0 0 0; text-align: left; }
 table.key-points { border-collapse: collapse; margin-top: 0.4em; }
 td.point-num {

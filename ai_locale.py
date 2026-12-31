@@ -14,7 +14,7 @@ LANGUAGE_LABELS: dict[str, str] = {
 EPUB_LABELS: dict[str, dict[str, str]] = {
     "pt-BR": {
         "digest_title": "Resumo de Notícias",
-        "summary": "Resumo",
+        "summary": "Mais informações",
         "relevance_score": "Pontuação de relevância",
         "relevance": "Relevância",
         "top_stories": "Principais histórias por relevância",
@@ -125,7 +125,7 @@ EPUB_LABELS: dict[str, dict[str, str]] = {
     },
     "en": {
         "digest_title": "News Digest",
-        "summary": "Summary",
+        "summary": "More information",
         "relevance_score": "Relevance score",
         "relevance": "Relevance",
         "top_stories": "Top stories by relevance",

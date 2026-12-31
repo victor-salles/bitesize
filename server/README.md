@@ -76,7 +76,7 @@ Styles live in one file, `server/core/static/bitesize/site.css`. The design toke
 
 ## AI and the article cache
 
-The server calls the Gemini API directly (`articles.gemini.GeminiClient`, an `ai.AIClient`). Summaries, scores, tags and ad skips are cached in `core.Article` per URL and language (`articles.cache.DatabaseArticleCache`), so an article several users follow goes to Gemini once. A cached row is reused while the article's text hash matches. Section and global covers are per user and are not cached.
+The server calls the Gemini API directly (`articles.gemini.GeminiClient`, an `ai.AIClient`). Summaries, scores, tags and ad skips are cached in `core.Article` per URL and language (`articles.cache.DatabaseArticleCache`), so an article several users follow goes to Gemini once. A cached row is reused while the article's headline, source text and summary prompt revision match. Section and global covers are per user and are not cached.
 
 `editions.services.edition_config()` gives every queued edition both (`articles.services.get_server_ai_client()` and `get_article_cache()`).
 
