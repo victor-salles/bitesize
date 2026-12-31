@@ -16,6 +16,16 @@
 
 <!-- Manual steps only, numbered. Delete if there are none. -->
 
+## Edition visual comparison (required for every PR)
+
+<!-- Generate the actual EPUB before (base) and after (head) using the same deterministic synthetic fixture, date, model outputs, settings and fixed rendering viewport. Attach before/after screenshots of comparable pages; for changes with no visual impact, show the unchanged output and note how you verified it. No subscriber content or live delivery. -->
+
+| Before | After |
+| --- | --- |
+| <!-- screenshot --> | <!-- screenshot --> |
+
+Fixture, generation/render commands and viewport:
+
 ## Related Issues
 
 <!-- Closes #123 / Relates to #456. Delete if none. -->

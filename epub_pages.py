@@ -15,12 +15,12 @@ from ai_locale import (
     format_decimal,
     format_short_date,
     tipo_label,
+    tema_label,
 )
 from cover_data import stats_line
 from edition_data import EditionMeta, format_reading_time, reading_minutes
 from epub_images import score_image_name
 from gemini import article_relevance
-from magazine_layers import is_same_story
 from xhtml import escape, slugify
 
 CONTENTS_FILE = "cover.xhtml"
@@ -101,12 +101,15 @@ def running_head(left: str, right: str) -> str:
     )
 
 
-def wavy_heading(name: str, tag: str = "h2", css_class: str = "desk-head") -> str:
+def wavy_heading(name: str, tag: str = "h2", css_class: str = "desk-head", href: str | None = None) -> str:
     """A centred name between two light-grey wavy rules (PNG, so no SVG)."""
+    label = escape(name)
+    if href:
+        label = f'<a class="desk-link" href="{escape(href)}">{label}</a>'
     return (
         f'<{tag} class="{css_class}">'
         '<img class="wave" src="images/wave-left.png" alt=""/>'
-        f'<span class="wave-name">{escape(name)}</span>'
+        f'<span class="wave-name">{label}</span>'
         '<img class="wave" src="images/wave-right.png" alt=""/>'
         f"</{tag}>"
     )
@@ -114,19 +117,34 @@ def wavy_heading(name: str, tag: str = "h2", css_class: str = "desk-head") -> st
 
 # ── contents (Opening.dc.html) ───────────────────────────────────────────────
 
+def _topic_line(art: dict) -> str:
+    labels = " · ".join(tema_label(tag) for tag in art.get("temas") or [])
+    return f'<p class="toc-topics">{escape(labels)}</p>' if labels else ""
+
+
+def more_information(art: dict) -> str:
+    """The same headline-complementing information in all reading surfaces."""
+    value = art.get("summary")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def more_information_paragraph(art: dict, css_class: str) -> str:
+    value = more_information(art)
+    return f'<p class="{css_class}">{escape(value)}</p>' if value else ""
+
+
 def _lead_entry(art: dict, category: str, layout: BookLayout) -> str:
     place = layout.place(art)
     kicker = " · ".join(p for p in (epub_label("lead_story"), category, (art.get("source") or "").strip()) if p)
     meta = " · ".join(p for p in (relevance_label(art), minutes(art), tipo_text(art)) if p)
-    dek = (art.get("summary") or "").strip()
-    dek_html = f'<p class="toc-dek">{escape(dek)}</p>' if dek else ""
     return (
         '<table class="toc-row toc-lead"><tr>'
         f'<td class="toc-num toc-num-lead">{place.label}</td>'
         '<td class="toc-main">'
         f'<p class="kicker">{escape(kicker)}</p>'
         f'<p class="toc-lead-title"><a href="{place.href}">{escape(art.get("title", ""))}</a></p>'
-        f"{dek_html}"
+        f'{more_information_paragraph(art, "toc-dek")}'
+        f"{_topic_line(art)}"
         f'<p class="toc-meta">{score_img(art)} {escape(meta)}</p>'
         "</td></tr></table>"
     )
@@ -142,6 +160,8 @@ def _entry(art: dict, layout: BookLayout) -> str:
         f'<td class="toc-num">{place.label}</td>'
         '<td class="toc-main">'
         f'<p class="toc-title"><a href="{place.href}">{escape(art.get("title", ""))}</a></p>'
+        f'{more_information_paragraph(art, "toc-dek")}'
+        f"{_topic_line(art)}"
         f'<p class="toc-meta">{escape(meta)}</p>'
         "</td>"
         f'<td class="toc-min">{escape(minutes(art))}</td>'
@@ -159,12 +179,12 @@ def contents_body(
         parts.append(_lead_entry(hero, hero_category or layout.place(hero).category, layout))
 
     for category, articles in layout.sections.items():
-        others = [art for art in articles if not (hero is not None and is_same_story(art, hero))]
+        others = [art for art in articles if art is not hero]
         count = format_count(len(articles), "story", "stories")
         if len(others) < len(articles):
             count += f' · {epub_label("includes_lead_story")}'
         parts.append('<div class="toc-desk">')
-        parts.append(wavy_heading(category))
+        parts.append(wavy_heading(category, href=section_file(category)))
         parts.append(f'<p class="desk-count">{escape(count)}</p>')
         parts.extend(_entry(art, layout) for art in others)
         parts.append("</div>")
@@ -208,18 +228,17 @@ def section_body(category: str, layout: BookLayout) -> str:
     place = layout.place(lead)
     kicker = " · ".join(p for p in (place.label, epub_label("section_lead"), (lead.get("source") or "").strip()) if p)
     meta = " · ".join(p for p in (relevance_label(lead), minutes(lead), tipo_text(lead)) if p)
-    dek = (lead.get("summary") or "").strip()
     parts.append(
         '<div class="section-lead">'
         f'<p class="kicker">{escape(kicker)}</p>'
         f'<p class="section-lead-title"><a href="{place.href}">{escape(lead.get("title", ""))}</a></p>'
-        + (f'<p class="section-dek">{escape(dek)}</p>' if dek else "")
+        + more_information_paragraph(lead, "section-dek")
+        + _topic_line(lead)
         + f'<p class="toc-meta">{score_img(lead)} {escape(meta)}</p>'
         "</div>"
     )
     for art in others:
         place = layout.place(art)
-        dek = (art.get("summary") or "").strip()
         relevance = f'{epub_label("relevance")} {relevance_label(art)}'
         meta = " · ".join(p for p in (relevance, minutes(art), tipo_text(art)) if p)
         parts.append(
@@ -228,7 +247,8 @@ def section_body(category: str, layout: BookLayout) -> str:
             '<td class="toc-main">'
             f'<p class="kicker">{escape((art.get("source") or "").strip())}</p>'
             f'<p class="section-title"><a href="{place.href}">{escape(art.get("title", ""))}</a></p>'
-            + (f'<p class="section-dek">{escape(dek)}</p>' if dek else "")
+            + more_information_paragraph(art, "section-dek")
+            + _topic_line(art)
             + f'<p class="toc-meta">{escape(meta)}</p>'
             "</td></tr></table>"
         )
@@ -243,6 +263,8 @@ def section_body(category: str, layout: BookLayout) -> str:
 
 
 PAGES_CSS = """
+.toc-topics { font-size: 0.77em; color: #555555; margin: 0.2em 0; }
+a.desk-link { color: #111111; text-decoration: none; }
 /* ── Redesign (docs/design/kindle-redesign): structure only, greys only ──── */
 .running-head { width: 100%; border-collapse: collapse; margin: 0 0 0.4em 0; }
 .running-head td {
